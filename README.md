@@ -4,7 +4,7 @@
 
 基于 **Dreamer（[@cza2019](https://github.com/cza2019)）** 开源的 **[The-NOexistenceN-of-Lilith-Mod](https://github.com/cza2019/The-NOexistenceN-of-Lilith-Mod)**（上游 v0.3.4）制作，保留原作者版权和 MIT 许可。本项目负责 macOS 适配与功能扩展，是独立衍生版本。
 
-**当前版本：macOS dev17，开发预览版。** 基础安装要求 macOS 13.5+；开发环境为 Apple Silicon Mac 与 Steam Mac 游戏 1.1.0，其他机器仍需反馈。
+**当前版本：macOS dev17.1，开发预览版。** 基础安装要求 macOS 13.5+；开发环境为 Apple Silicon Mac 与 Steam Mac 游戏 1.1.0，其他机器仍需反馈。
 
 ## 第一次安装：从这里开始
 
@@ -16,7 +16,7 @@
 
 **不用自己安装 Node、不用编译代码，也不用手动处理加载器。** 一键包自动下载并核验所需基础依赖；**不包含或下载 DSH、游戏本体、模型、密钥和私人数据**。
 
-1. 打开 **[直接下载安装包](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/download/v0.3.4-macos.dev17/Lilith-Mod-0.3.4-macos.dev17-macOS-setup.zip)**，或进入 [dev17 下载页](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/tag/v0.3.4-macos.dev17) 选择以 **`macOS-setup.zip`** 结尾的附件。不要选页面底部的 Source code。
+1. 打开 **[直接下载安装包](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/download/v0.3.4-macos.dev17.1/Lilith-Mod-0.3.4-macos.dev17.1-macOS-setup.zip)**，或进入 [dev17.1 下载页](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/tag/v0.3.4-macos.dev17.1) 选择以 **`macOS-setup.zip`** 结尾的附件。不要选页面底部的 Source code。
 2. 解压 ZIP，退出正在运行的莉莉丝，Steam 保持登录。
 3. 双击 **`一键安装Mod.command`**。安装器会显示游戏位置；确认正确后输入 **`安装`** 并回车。等待下载、校验、备份和安装完成。
 4. 按安装器提示启动游戏目录中的 **`启动莉莉丝Mod.command`**。第一次启动需要自动生成配套文件，可能要等几分钟。

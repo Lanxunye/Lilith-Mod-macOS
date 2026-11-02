@@ -23,6 +23,7 @@ public sealed class LilithRuntimeBehaviour
     private readonly MemoryDiagnostics _memoryDiagnostics = new();
     private readonly PlayerNameBridge _playerNameBridge = new();
     private readonly MacArtworkBridge _artworkBridge = new();
+    private readonly BubbleReplyPager _bubbleReplies = new();
     private readonly MacTaskBridge _taskBridge = new();
     private readonly MacSharedChatBridge _sharedChatBridge = new();
     private readonly MacSpeechBridge _speechBridge = new();
@@ -79,6 +80,9 @@ public sealed class LilithRuntimeBehaviour
         MacMusicPlayerDefinitions.Tick();
         MacBuiltInMusicBridge.Tick();
         EnsureChatWindowInitialized();
+        BubbleReplyPage? nextBubblePage = _bubbleReplies.HasPending && !_requestPending && CanAdvanceReplyBubble()
+            ? _bubbleReplies.Take(Time.unscaledTime) : null;
+        if (nextBubblePage is not null) PresentReplyPage(nextBubblePage.Text, _bubbleReplies.Emotion, nextBubblePage.DurationMs);
         _speechBridge.Tick(ChatState.View as UnityChatView);
         _artworkBridge.Tick(ChatState.View as UnityChatView, ShowChatWindow,
             text => AppendChatMessage(ChatSpeaker.System, text), DeliverChatSticker);
@@ -86,7 +90,7 @@ public sealed class LilithRuntimeBehaviour
             text => ApplyReply(text, "neutral", 6500, "ok", Array.Empty<ChatCitation>()));
         _sharedChatBridge.Tick(_chatHistoryLoaded && !_requestPending, (isUser, text, proactive, emotion, duration) =>
         {
-            if (proactive) ApplyReply(text, emotion, duration, "ok", Array.Empty<ChatCitation>());
+            if (proactive) ApplyReply(text, emotion, duration, "ok", Array.Empty<ChatCitation>(), continueBubble: true);
             else AppendChatMessage(isUser ? ChatSpeaker.User : ChatSpeaker.Lilith, text);
         });
         ChatState.View?.Tick();
@@ -181,7 +185,7 @@ public sealed class LilithRuntimeBehaviour
     public void OnGUI()
     {
         EnsureStyles();
-        if (!string.IsNullOrWhiteSpace(_lastReply) && Time.unscaledTime <= _replyUntil)
+        if (ChatState.View is not UnityChatView && !string.IsNullOrWhiteSpace(_lastReply) && Time.unscaledTime <= _replyUntil)
         {
             GUI.Label(FallbackReplyRect(), _lastReply, _replyStyle);
         }
@@ -407,6 +411,9 @@ public sealed class LilithRuntimeBehaviour
 
     private void ClearChatMessages()
     {
+        _bubbleReplies.Clear();
+        _lastReply = "";
+        _replyUntil = 0;
         ChatState.Model.Clear();
         if (ChatState.View is not null)
         {
@@ -1161,6 +1168,7 @@ public sealed class LilithRuntimeBehaviour
             return;
         }
 
+        _bubbleReplies.Clear();
         _input = "";
         _requestPending = true;
         _status = ModLocalization.T("chat.status.thinking");
@@ -1219,7 +1227,8 @@ public sealed class LilithRuntimeBehaviour
         string emotion,
         int durationMs,
         string status,
-        IReadOnlyList<ChatCitation> citations)
+        IReadOnlyList<ChatCitation> citations,
+        bool continueBubble = false)
     {
         AppendChatMessage(ChatSpeaker.Lilith, text, citations);
         if (_macSelfTestSent)
@@ -1227,17 +1236,25 @@ public sealed class LilithRuntimeBehaviour
             _macSelfTestSent = false;
             LilithModPlugin.PluginLog.LogInfo($"LILITH_MAC_CHAT_REPLY_OK: status={status}; chars={text.Length}");
         }
-        string displayText = DialogueTextFormatter.WrapForLocale(text, ModLocalization.CurrentLocale);
-        UserInterfacePatches.MarkCompanionDialogue(displayText, durationMs / 1000f);
         _status = status == "fallback"
             ? ModLocalization.T("chat.status.unconfigured")
             : ModLocalization.T("chat.status.listening");
+        if (continueBubble) _bubbleReplies.Append(text, ModLocalization.CurrentLocale, emotion, durationMs, Time.unscaledTime);
+        else _bubbleReplies.Begin(text, ModLocalization.CurrentLocale, emotion, durationMs, Time.unscaledTime);
+        BubbleReplyPage? page = CanAdvanceReplyBubble() ? _bubbleReplies.Take(Time.unscaledTime) : null;
+        if (page is not null) PresentReplyPage(page.Text, emotion, page.DurationMs);
+        _requestPending = false;
+        SetChatBusy(false);
+    }
+
+    private void PresentReplyPage(string displayText, string emotion, int durationMs)
+    {
+        LilithModPlugin.PluginLog.LogInfo($"LILITH_MAC_BUBBLE_PAGE: lines={displayText.Split('\n').Length}; chars={displayText.Length}; duration_ms={durationMs}");
+        UserInterfacePatches.MarkCompanionDialogue(displayText, durationMs / 1000f);
         if (File.Exists(Path.Combine(Paths.PluginPath, "LilithMod.no-dialogue")))
         {
             LilithModPlugin.PluginLog.LogWarning("no-dialogue sentinel present; skipping ForceSay");
             ShowFallbackReply(displayText, durationMs);
-            _requestPending = false;
-            SetChatBusy(false);
             return;
         }
 
@@ -1284,11 +1301,12 @@ public sealed class LilithRuntimeBehaviour
             PluginLogWarning(error);
             ShowFallbackReply(displayText, durationMs);
         }
-        finally
-        {
-            _requestPending = false;
-            SetChatBusy(false);
-        }
+    }
+
+    private static bool CanAdvanceReplyBubble()
+    {
+        try { return DialogueManager.instance is null || !DialogueManager.instance.IsBusyOrAwaitingResponse; }
+        catch { return true; }
     }
 
     private void ShowFallbackReply(string text, int durationMs)
@@ -1297,10 +1315,10 @@ public sealed class LilithRuntimeBehaviour
         _replyUntil = Time.unscaledTime + Math.Max(2000, durationMs) / 1000f;
     }
 
-    private static Rect FallbackReplyRect()
+    private Rect FallbackReplyRect()
     {
         const float width = 560f;
-        const float height = 112f;
+        float height = Mathf.Min(BubbleReplyPager.FallbackHeight(_lastReply), Mathf.Max(1f, Screen.height - 32f));
         float centerX = Screen.width * 0.5f;
         float top = Mathf.Max(24f, Screen.height * 0.5f - 220f);
 
@@ -1333,7 +1351,7 @@ public sealed class LilithRuntimeBehaviour
         }
         catch { /* Keep the desktop-coordinate fallback if the renderer is unavailable. */ }
 
-        float actualWidth = Mathf.Min(width, Mathf.Max(320f, Screen.width - 32f));
+        float actualWidth = Mathf.Max(1f, Mathf.Min(width, Screen.width - 32f));
         float left = Mathf.Clamp(centerX - actualWidth * 0.5f, 16f, Mathf.Max(16f, Screen.width - actualWidth - 16f));
         top = Mathf.Clamp(top, 16f, Mathf.Max(16f, Screen.height - height - 16f));
         return new Rect(left, top, actualWidth, height);

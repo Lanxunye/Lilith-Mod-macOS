@@ -211,6 +211,11 @@ internal sealed class UnityChatView : IChatView
             _transientLabel.raycastTarget = false;
             _transientLabel.alignment = TextAlignmentOptions.Center;
             _transientLabel.enableWordWrapping = true;
+            _transientLabel.richText = false;
+            _transientLabel.enableAutoSizing = true;
+            _transientLabel.fontSizeMin = 16f;
+            _transientLabel.fontSizeMax = 26f;
+            _transientLabel.overflowMode = TextOverflowModes.Ellipsis;
             Stretch(_transientLabel.rectTransform, 12f, 8f, 12f, 8f);
         }
         _transientRoot.SetActive(true);

@@ -1,4 +1,4 @@
-# 从零安装莉莉丝 Mod：macOS dev17
+# 从零安装莉莉丝 Mod：macOS dev17.1
 
 这份教程面向没有编程经验的玩家。安装器会准备基础依赖，DSH 需要你自己安装和配置。你可以只使用聊天，之后再添加 QQ、绘图或语音。
 
@@ -14,9 +14,9 @@
 
 ## 第一步：下载正确的包
 
-打开 [GitHub Releases](https://github.com/Lanxunye/Lilith-Mod-macOS/releases)，进入 **macOS dev17**：
+打开 [GitHub Releases](https://github.com/Lanxunye/Lilith-Mod-macOS/releases)，进入 **macOS dev17.1**：
 
-- 下载 **`Lilith-Mod-0.3.4-macos.dev17-macOS-setup.zip`**。
+- 下载 **`Lilith-Mod-0.3.4-macos.dev17.1-macOS-setup.zip`**。
 - 用系统归档实用工具解压。
 - 不要下载底部的 Source code 来代替安装包；源码包没有预编译插件。
 
@@ -98,7 +98,7 @@ bash 一键安装Mod.command --game-dir="/Volumes/Games/SteamLibrary/steamapps/c
 
 双击 **`一键部署.command`**：它只部署并打开控制台。默认地址通常是 `http://127.0.0.1:6186`，已有用户继续使用原端口，例如 6187。以自动打开的页面为准。
 
-程序安装在 `~/Library/Application Support/LilithMod/versions/0.3.4-macos.dev17/`，私人数据在 `~/Library/Application Support/LilithAI/`，两者分开。这个版本不会新增系统开机登录项；重启电脑后再次打开控制台或 Mod 启动入口即可。
+程序安装在 `~/Library/Application Support/LilithMod/versions/0.3.4-macos.dev17.1/`，私人数据在 `~/Library/Application Support/LilithAI/`，两者分开。这个版本不会新增系统开机登录项；重启电脑后再次打开控制台或 Mod 启动入口即可。
 
 QQ、绘图、视觉和语音是可选项，按 [使用指南](usage.md) 逐个开启即可。基础聊天不需要先安装这些服务。
 
