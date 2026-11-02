@@ -1,4 +1,4 @@
-# 从零安装莉莉丝 Mod：macOS dev16
+# 从零安装莉莉丝 Mod：macOS dev17
 
 这份教程面向没有编程经验的玩家。安装器会准备基础依赖，DSH 需要你自己安装和配置。你可以只使用聊天，之后再添加 QQ、绘图或语音。
 
@@ -14,9 +14,9 @@
 
 ## 第一步：下载正确的包
 
-打开 [GitHub Releases](https://github.com/Lanxunye/Lilith-Mod-macOS/releases)，进入 **macOS dev16**：
+打开 [GitHub Releases](https://github.com/Lanxunye/Lilith-Mod-macOS/releases)，进入 **macOS dev17**：
 
-- 下载 **`Lilith-Mod-0.3.4-macos.dev16-macOS-setup.zip`**。
+- 下载 **`Lilith-Mod-0.3.4-macos.dev17-macOS-setup.zip`**。
 - 用系统归档实用工具解压。
 - 不要下载底部的 Source code 来代替安装包；源码包没有预编译插件。
 
@@ -61,6 +61,14 @@ bash 一键安装Mod.command --game-dir="/Volumes/Games/SteamLibrary/steamapps/c
 
 **直接双击 `Lilith.app` 会进入原版。** 这不会删除 Mod，只是没有经过 Mod 启动入口。桌宠只在普通桌面间跟随，不覆盖其他应用的原生全屏空间。
 
+| 入口 | 是否加载 Mod | 使用条件 |
+| --- | --- | --- |
+| `启动莉莉丝Mod.command` | 是，推荐使用 | Steam 已启动并登录；不必再点 Steam 的“开始” |
+| Steam 的“开始” | 配置下方启动选项后才加载 | 安装 Mod 不会自动改写你的 Steam 设置 |
+| 原游戏 `Lilith.app` 或它的 Dock 图标 | 默认进入原版 | 安装器保留原游戏应用包，不替换它的启动程序 |
+
+每次启动默认隐藏聊天框和小画室。按 **F8 / Fn+F8** 打开聊天；历史图片可以从控制台“小画室”查看。以前完成或失败的绘图不会在重启后自动弹出；运行中新完成的绘图仍会展示。
+
 ### 让 Steam“开始”也加载 Mod
 
 在 Steam 库中右键游戏 → 属性 → 通用 → 启动选项，填入：
@@ -90,7 +98,7 @@ bash 一键安装Mod.command --game-dir="/Volumes/Games/SteamLibrary/steamapps/c
 
 双击 **`一键部署.command`**：它只部署并打开控制台。默认地址通常是 `http://127.0.0.1:6186`，已有用户继续使用原端口，例如 6187。以自动打开的页面为准。
 
-程序安装在 `~/Library/Application Support/LilithMod/versions/0.3.4-macos.dev16/`，私人数据在 `~/Library/Application Support/LilithAI/`，两者分开。这个版本不会新增系统开机登录项；重启电脑后再次打开控制台或 Mod 启动入口即可。
+程序安装在 `~/Library/Application Support/LilithMod/versions/0.3.4-macos.dev17/`，私人数据在 `~/Library/Application Support/LilithAI/`，两者分开。这个版本不会新增系统开机登录项；重启电脑后再次打开控制台或 Mod 启动入口即可。
 
 QQ、绘图、视觉和语音是可选项，按 [使用指南](usage.md) 逐个开启即可。基础聊天不需要先安装这些服务。
 

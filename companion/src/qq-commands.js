@@ -11,7 +11,7 @@ const COMMANDS=[
  {action:'tts',names:['tts'],options:['all'],section:'语音',usage:'/lls tts all',description:'在“全部语音／仅温柔语音”之间切换；不打开通道开关。'},
  {action:'tts',names:['tts'],options:['gentle'],section:'语音',usage:'/lls tts gentle',description:'直接设为仅温柔语音，群聊与私聊共用模式。'},
  {action:'group',names:['group'],options:['','on','off'],section:'群聊与绘图',usage:'/lls group [on|off]',description:'白名单群聊回复总开关；不带参数时切换。'},
- {action:'pdraw',names:['pdraw','privateart'],options:['','on','off'],section:'群聊与绘图',usage:'/lls pdraw on 或 /lls pdraw off（别名：/lls privateart）',description:'主人私聊绘图的独立开关；明确 @ 请求，不设每日次数上限；不带参数时切换。'},
+ {action:'pdraw',names:['pdraw','privateart'],options:['','on','off'],section:'群聊与绘图',usage:'/lls pdraw on 或 /lls pdraw off（别名：/lls privateart）',description:'主人私聊绘图的独立开关；语义触发，无需 @，不设每日次数上限；不带参数时切换。'},
  {action:'draw',names:['draw','groupart'],options:['','on','off'],section:'群聊与绘图',usage:'/lls draw [on|off]（别名：/lls groupart）',description:'群聊生图开关；不带参数时切换。须实际 @ 请求，每群每天最多 10 张。'}
 ];
 function parseCommand(text){

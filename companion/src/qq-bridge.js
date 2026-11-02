@@ -10,13 +10,13 @@ const {DEFAULTS,patchCapabilities,createQQCapabilities}=require('./qq-capabiliti
 const {createQQMind}=require('./qq-mind');
 const {createQQSpeech}=require('./qq-speech');
 const {correctedDescription}=require('./meme-library');
-const {createQQGroupArt}=require('./qq-group-art');
-const {createQQPrivateArt,privateMention}=require('./qq-private-art');
+const {createQQGroupArt,parseDrawingRequest}=require('./qq-group-art');
+const {createQQPrivateArt,privateMention,privateIntentCandidate}=require('./qq-private-art');
 const QQ_ID=/^[1-9]\d{4,19}$/;
 function atomicJson(file,value){const tmp=file+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(value,null,2)+'\n',{mode:0o600});fs.renameSync(tmp,file);}
 function localApi(value){const u=new URL(value);if(u.protocol!=='http:'||!['127.0.0.1','[::1]'].includes(u.hostname)||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw fault('onebot_loopback_required');return u.origin;}
 function equal(a,b){const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&crypto.timingSafeEqual(x,y);}
-function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=true,now=()=>new Date(),random=Math.random,getProvider=()=>({}),getCanon=()=>({}),decide:decideOverride,capabilitiesOptions={},allowProactive=()=>false,onInbound=()=>{},speechStatus=()=>({enabled:false}),speechHealth=async()=>null,artwork,onArtDelivery=()=>{}}){
+function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=true,now=()=>new Date(),random=Math.random,getProvider=()=>({}),getCanon=()=>({}),decide:decideOverride,privateArtIntent,capabilitiesOptions={},allowProactive=()=>false,onInbound=()=>{},speechStatus=()=>({enabled:false}),speechHealth=async()=>null,artwork,onArtDelivery=()=>{}}){
   const file=path.join(root,'qq.json');
   let cfg={...DEFAULTS,enabled:false,paused:true,owner_qq:'',bot_qq:'',session_id:'desktop-pet',api_url:'http://127.0.0.1:3000',api_token:'',event_secret:crypto.randomBytes(32).toString('hex'),mirror_desktop:true,min_interval_ms:3000,max_per_minute:10,group_enabled:false,group_ids:[]};
   if(fs.existsSync(file))cfg={...cfg,...JSON.parse(fs.readFileSync(file,'utf8'))};
@@ -55,7 +55,7 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
       return {sticker_id:meta.sticker_id,at:row.created_ms,assistant_text:row.text.slice(0,200),description:String(description).slice(0,600),source:description===stored?'library_visual_description':'owner_reviewed_sticker_interpretation',
         image_state:deferred?(pending&&row.sticker?'pending':'not_sent'):image?.state==='cancelled'?'not_sent':meta.sticker_child_id&&image?.state==='pending'?'pending':row.sticker?image?.state==='sent'&&image.platform_id!==null?'sent':image?.state==='unknown'?'unknown':'pending':'not_sent'};
     });
-    return {private_drawing:{enabled:cfg.private_art_enabled,requires_mention:true,daily_limit:null,recent:privateArt.recent()},enabled:cfg.private_stickers_enabled&&cfg.stickers_enabled,selection_timing:'after_reply',cadence:privateCadence(),planned_sticker:planned?{description:String(planned).slice(0,600),state:'planned'}:null,recent_image_deliveries:deliveries};
+    return {private_drawing:{enabled:cfg.private_art_enabled,requires_mention:false,trigger:'semantic_request',daily_limit:null,recent:privateArt.recent()},enabled:cfg.private_stickers_enabled&&cfg.stickers_enabled,selection_timing:'after_reply',cadence:privateCadence(),planned_sticker:planned?{description:String(planned).slice(0,600),state:'planned'}:null,recent_image_deliveries:deliveries};
   }
   let busy=false,closed=false,lastSend=0,sentTimes=[],lastError='';
   async function selectAfterPrivateReply(b,mindInput,result,watermark){
@@ -81,7 +81,7 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
     }
   }
 
-  const privateArt=createQQPrivateArt({store,getConfig:()=>cfg,artwork,now,respond:async b=>{
+  const privateArt=createQQPrivateArt({store,getConfig:()=>cfg,artwork,now,classifyIntent:privateArtIntent,respond:async b=>{
     store.db.prepare('INSERT OR REPLACE INTO qq_delivery_meta VALUES (?,?)').run('qq:'+b.request_id,JSON.stringify({scope:'private:'+b.owner,member:b.owner,force:true,created_ms:now().getTime(),sources:[]}));
     await chat(b.session,{request_id:b.request_id,message:b.message,player:{name:getPlayerName()},_qq_art_feedback:true,_qq_media:privateMediaContext(b.session),_qq_memory_text:b.text||'',_qq_input_ids:[b.request_id],task_mode:'chat',mode:'in_character',locale:'zh-CN'},'qq');
   }});
@@ -146,14 +146,14 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
 
     const onlyText=segments.length>0&&segments.every(s=>s.type==='text'&&typeof s.data?.text==='string');
     const text=segments.filter(s=>s.type==='text'&&typeof s.data?.text==='string').map(s=>s.data.text).join('').trim();
-    if(text.length>2000)throw fault('qq_message_too_long');
+    const drawingMention=privateMention(segments,text,cfg.bot_qq);
+    if(text.length>2000&&!parseDrawingRequest(drawingMention.text)&&!privateIntentCandidate(drawingMention.text))throw fault('qq_message_too_long');
     const id=`qq:${cfg.bot_qq}:${e.message_id}`;
     if(onlyText&&qqSpeech.accept(id,text))return {accepted:true,command:true};
     if(cfg.paused&&!cfg.collection_only)return {accepted:false,reason:'paused'};
     if(cfg.collection_only&&!hasImage)return {accepted:false,reason:'collection_images_only'};
     const count=store.db.prepare("SELECT COUNT(*) AS n FROM inbox WHERE state IN ('pending','processing')").get().n;
     if(count>=(cfg.collection_only?200:20)&&!store.db.prepare('SELECT 1 FROM inbox WHERE id=?').get(id))throw fault('qq_queue_full');
-    const drawingMention=privateMention(segments,text,cfg.bot_qq);
     const body={request_id:id,message:text||(reply?'（引用了一条历史消息）':'请看这张图片。'),text,force:drawingMention.force,drawing_text:drawingMention.text,has_image:hasImage,reply_id:reply?String(reply.data?.id||'').slice(0,100):null,message_id:String(e.message_id),unsupported:segments.some(s=>!['text','image','at','reply'].includes(s.type))||(!text&&!reply&&!(hasImage&&cfg.vision_enabled)),owner:cfg.owner_qq,bot:cfg.bot_qq,session:cfg.session_id};
     const result=store.db.prepare("INSERT OR IGNORE INTO inbox VALUES (?,?,'pending',?)").run(id,JSON.stringify(body),new Date().toISOString());
     if(result.changes&&!cfg.collection_only)onInbound(body.session,id);
@@ -169,7 +169,7 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
     const mention=segments.some(s=>s.type==='at'&&String(s.data?.qq)===cfg.bot_qq);
     if(cfg.participation_mode==='mention'&&!mention)return {accepted:false,reason:'mention_required'};
     const text=segments.filter(s=>s.type==='text'&&typeof s.data?.text==='string').map(s=>s.data.text).join('').trim();
-    if(text.length>2000)throw fault('qq_message_too_long');
+    if(text.length>2000&&!(mention&&parseDrawingRequest(text)))throw fault('qq_message_too_long');
     if(/^\/lls(?:\s|$)/i.test(text))return {accepted:false,reason:'commands_owner_private_only'};
     const reply=segments.find(s=>s.type==='reply');
     const speaker={qq:sender,name:String(e.sender?.card||e.sender?.nickname||('群成员'+sender)).replace(/[\x00-\x1f]/g,'').slice(0,64),is_bound_owner:sender===cfg.owner_qq};

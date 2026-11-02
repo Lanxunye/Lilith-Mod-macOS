@@ -58,7 +58,7 @@ class DshRuntime {
     this.child.on('error', () => this.fail(new Error('dsh_launch_failed')));
     this.child.on('close', () => {this.exited = true; this.fail(new Error('dsh_process_closed')); this.resolveClosed();});
     this.ready = this.rpc('initialize', {cwd: workspace, provider: nativeProfile?.provider||'deepseek-official', model: nativeProfile?.model||model,
-      ...(nativeProfile?.reasoningEffort?{reasoningEffort:nativeProfile.reasoningEffort}:{}),maxTokens: maxTokens || 4096}, 45000);
+      ...(nativeProfile?.reasoningEffort?{reasoningEffort:nativeProfile.reasoningEffort}:{}),...(maxTokens===null?{}:{maxTokens:maxTokens||4096})}, 45000);
     this.ready.catch(() => {});
   }
   rpc(method, params = {}, timeout = 30000) {

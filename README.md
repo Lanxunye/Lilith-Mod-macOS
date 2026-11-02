@@ -4,7 +4,7 @@
 
 基于 **Dreamer（[@cza2019](https://github.com/cza2019)）** 开源的 **[The-NOexistenceN-of-Lilith-Mod](https://github.com/cza2019/The-NOexistenceN-of-Lilith-Mod)**（上游 v0.3.4）制作，保留原作者版权和 MIT 许可。本项目负责 macOS 适配与功能扩展，是独立衍生版本。
 
-**当前版本：macOS dev16，开发预览版。** 基础安装要求 macOS 13.5+；开发环境为 Apple Silicon Mac 与 Steam Mac 游戏 1.1.0，其他机器仍需反馈。
+**当前版本：macOS dev17，开发预览版。** 基础安装要求 macOS 13.5+；开发环境为 Apple Silicon Mac 与 Steam Mac 游戏 1.1.0，其他机器仍需反馈。
 
 ## 第一次安装：从这里开始
 
@@ -16,7 +16,7 @@
 
 **不用自己安装 Node、不用编译代码，也不用手动处理加载器。** 一键包自动下载并核验所需基础依赖；**不包含或下载 DSH、游戏本体、模型、密钥和私人数据**。
 
-1. 打开 **[直接下载安装包](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/download/v0.3.4-macos.dev16/Lilith-Mod-0.3.4-macos.dev16-macOS-setup.zip)**，或进入 [dev16 下载页](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/tag/v0.3.4-macos.dev16) 选择以 **`macOS-setup.zip`** 结尾的附件。不要选页面底部的 Source code。
+1. 打开 **[直接下载安装包](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/download/v0.3.4-macos.dev17/Lilith-Mod-0.3.4-macos.dev17-macOS-setup.zip)**，或进入 [dev17 下载页](https://github.com/Lanxunye/Lilith-Mod-macOS/releases/tag/v0.3.4-macos.dev17) 选择以 **`macOS-setup.zip`** 结尾的附件。不要选页面底部的 Source code。
 2. 解压 ZIP，退出正在运行的莉莉丝，Steam 保持登录。
 3. 双击 **`一键安装Mod.command`**。安装器会显示游戏位置；确认正确后输入 **`安装`** 并回车。等待下载、校验、备份和安装完成。
 4. 按安装器提示启动游戏目录中的 **`启动莉莉丝Mod.command`**。第一次启动需要自动生成配套文件，可能要等几分钟。
@@ -26,6 +26,8 @@
 
 > **启动入口很重要：**直接打开 `Lilith.app` 会进入原版。想从 Steam 的“开始”加载 Mod，按 [Steam 启动设置](docs/deployment-macos.md#让-steam开始也加载-mod) 操作。安装器会备份旧附加组件，保留游戏 .app、存档和聊天设置。
 
+日常使用只需让 Steam 保持登录，再双击 `启动莉莉丝Mod.command`；不必从 Steam 点“开始”。聊天框与小画室启动时默认隐藏，按 F8 打开聊天，历史绘图可在控制台查看。
+
 ## 能做什么
 
 | 功能 | 使用方式 |
@@ -34,9 +36,10 @@
 | 网页聊天与设置 | 浏览器控制台与桌宠共享记录，可独立使用 |
 | 情绪与记忆 | 桌面和主人私聊共享状态；原生互动可影响心情与依赖度 |
 | QQ 私聊与群聊 | 使用自己的小号；按白名单、开关与每日额度工作，区分群友和文字引用 |
-| 绘图与表情 | 可接入本地 ComfyUI；QQ 群聊绘图需要明确 @，每群每天最多 10 张 |
+| 绘图与表情 | 接入本地 ComfyUI；主人私聊可直接描述想画的内容，无需 @；群聊需要明确 @，每群每天最多 10 张 |
 | 图片识别 | 可另行配置兼容视觉服务，重复图片复用识别结果 |
 | 朗读与 QQ 语音 | 可接入本地语音服务；私有角色音色和参考音频不随包提供 |
+| [语音管理](docs/voice-library.md) | 兼容语音后台的可选功能：试听、下载、文件与内存管理；基础安装包不安装语音后台 |
 | 联网查询 | 按设置调用 DSH 官方搜索服务，并给出来源 |
 | 音乐与 B 站阅读 | 可选扩展，需单独准备服务或账号；不把字幕阅读当成完整视频理解 |
 

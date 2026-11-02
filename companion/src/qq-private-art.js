@@ -4,21 +4,62 @@ const {parseDrawingRequest}=require('./qq-group-art');
 function privateMention(segments,text,bot){
  if(segments.some(s=>s.type==='at'&&String(s.data?.qq)===bot))return {force:true,text};
  // Some QQ friend clients transmit typed @ as text instead of an at segment.
- const match=String(text).match(new RegExp('^@(?:莉莉丝|Lilith|'+bot+')[\\s，,:：]+([\\s\\S]+)$','i'));
+ const match=String(text).match(new RegExp('^@(?:莉莉丝|Lilith|'+bot+')(?=$|[\\s，,:：]|\\p{Script=Han})[\\s，,:：]*([\\s\\S]+)$','iu'));
  return {force:!!match,text:match?match[1].trim():text};
 }
-function createQQPrivateArt({store,getConfig,artwork,now,respond}){
+function isDrawingRetry(text){
+ return /^(?:请|麻烦你)?(?:再试(?:一试|试|一次|一下)?|重试(?:一次|一下)?)(?:吧|呀|啦|呗)?[，,？?！!。．.\s]*(?:(?:我|现在|已经|这次|工具|画室|画图|接口|系统).{0,20}(?:修好|修复|好了|恢复|能用|可以用).{0,6})?$/u.test(String(text||'').trim());
+}
+function directPrivateAction(text){
+ const s=String(text||'').trim();
+ if(/(?:多少钱|多久|多长时间|画好了吗|画完了吗|怎么画|为什么)/.test(s)||/^(?:我|我们)(?:想|要|准备|正在)(?:自己|亲自)?画/.test(s))return null;
+ return /^(?:\/draw\s+|(?:(?:那就|请|帮我|给我|为我|麻烦你|现在|再|试着|试试|尝试|我想|想要|想看你|我想看你)[，,:：\s]*)?(?:画|绘制|生图|生成))/u.test(s)?parseDrawingRequest(s):null;
+}
+function privateIntentCandidate(text,hasContext=false){
+ const s=String(text||'');
+ return /(?:画|绘|图片|照片|样子|模样|想看|看你)/.test(s)&&/(?:想|要|请|帮|给|发|来|看|生成|绘制|画一|画张|画个|画你|画我|能|会|可以)/.test(s)||hasContext&&/(?:再|重试|试试|继续|修好|恢复)/.test(s);
+}
+function createQQPrivateArt({store,getConfig,artwork,now,respond,classifyIntent}){
  store.db.exec(`CREATE TABLE IF NOT EXISTS qq_private_art_jobs(request_id TEXT PRIMARY KEY,bot TEXT,owner TEXT,session TEXT,state TEXT,job_id TEXT,outbox_id TEXT,scene TEXT,error TEXT,created_ms INTEGER)`);
  store.db.prepare("UPDATE qq_private_art_jobs SET state='unknown',error='submission_interrupted' WHERE state='reserving'").run();let closed=false;
  const allowed=row=>{const c=getConfig();return !!row&&!closed&&c.enabled&&!c.paused&&!c.collection_only&&c.private_art_enabled&&row.bot===c.bot_qq&&row.owner===c.owner_qq&&row.session===c.session_id;};
  function cancelReply(row){store.db.prepare("UPDATE outbox SET state='cancelled',error='private_art_disabled' WHERE state='pending' AND (id=? OR id=?)").run('qq:'+row.request_id,row.outbox_id||'');for(const b of store.db.prepare("SELECT id FROM reply_batches WHERE session=? AND request_id=? AND state='pending'").all(row.session,row.request_id))store.cancelBatch(b.id,'private_art_disabled');}
  function notice(b,text){const input={message:b.message,channel:'qq',private_art:true};if(!store.begin(b.session,b.request_id,input))store.commit(b.session,b.request_id,b.message,{text,status:'ok',ui:{emotion:'neutral',animation:'listen'}},'qq','host-private-art',{target:b.owner,text});}
+ function retryContext(b){
+  const current=store.db.prepare('SELECT rowid FROM inbox WHERE id=?').get(b.request_id);if(!current)return null;
+  const rows=store.db.prepare("SELECT body,created_at FROM inbox WHERE rowid<? AND state='done' AND json_extract(body,'$.group') IS NULL AND json_extract(body,'$.bot')=? AND json_extract(body,'$.owner')=? AND json_extract(body,'$.session')=? ORDER BY rowid DESC LIMIT 10").all(current.rowid,b.bot,b.owner,b.session);
+  for(const row of rows){
+   const age=now().getTime()-Date.parse(row.created_at);if(!Number.isFinite(age)||age<0||age>3600000)continue;
+   let previous;try{previous=JSON.parse(row.body);}catch{continue;}
+   if(previous.has_image||previous.unsupported)continue;
+   const mention=privateMention([],previous.text??previous.message??'',b.bot);
+   const recorded=store.db.prepare('SELECT scene FROM qq_private_art_jobs WHERE request_id=?').get(previous.request_id);
+   const action=recorded?{kind:'illustration',scene:recorded.scene,mood:'gentle',caption:'',reason:'主人私聊重试绘图'}:previous.force||mention.force?parseDrawingRequest(mention.force?mention.text:previous.drawing_text??previous.text):directPrivateAction(previous.drawing_text??previous.text);if(!action)continue;
+   const latest=store.db.prepare('SELECT state FROM qq_private_art_jobs WHERE bot=? AND owner=? AND session=? AND scene=? AND created_ms>=? ORDER BY created_ms DESC,rowid DESC LIMIT 1').get(b.bot,b.owner,b.session,action.scene,Date.parse(row.created_at)-1000);
+   return {action,state:latest?.state||'not_submitted'};
+  }
+  return null;
+ }
  async function accept(b){
-  if(b.group||b.force!==true)return false;const action=parseDrawingRequest(b.drawing_text??b.text);if(!action)return false;
-  const c=getConfig();if(closed||!c.enabled||c.paused||c.collection_only||b.bot!==c.bot_qq||b.owner!==c.owner_qq||b.session!==c.session_id)return false;
+  if(b.group)return false;
+  let c=getConfig();if(closed||!c.enabled||c.paused||c.collection_only||b.bot!==c.bot_qq||b.owner!==c.owner_qq||b.session!==c.session_id)return false;
   if(store.db.prepare('SELECT 1 FROM qq_private_art_jobs WHERE request_id=?').get(b.request_id))return true;
+  const text=b.drawing_text??b.text;let action=directPrivateAction(text);
+  let context=!action?retryContext(b):null,retry=!action&&isDrawingRetry(text)?context:null;
+  if(!action&&!retry&&classifyIntent&&c.private_art_enabled&&!b.has_image&&!b.unsupported&&privateIntentCandidate(text,!!context)){
+   let decision;try{decision=await classifyIntent({text,previous_drawing:context?{scene:context.action.scene,state:context.state}:null});}catch{notice(b,'这次还没确认好画面要求，请再描述一下想看的场景。');return true;}
+   c=getConfig();if(closed||!c.enabled||c.paused||c.collection_only||!c.private_art_enabled||b.bot!==c.bot_qq||b.owner!==c.owner_qq||b.session!==c.session_id)return false;
+   if(decision?.action==='draw')action={kind:'illustration',scene:String(text).trim(),mood:'gentle',caption:'',reason:'主人私聊语义请求绘图'};
+   else if(decision?.action==='retry')retry=context;
+  }
+  if(!action&&!retry)return false;
+  if(retry){
+   if(['reserving','rendering','ready'].includes(retry.state)){notice(b,'这张还在画，先让我完成它，不用重复提交。');return true;}
+   if(['sent','unknown'].includes(retry.state)){notice(b,retry.state==='sent'?'上一张已经发送。想再画一张的话，直接说出新的画面要求就好。':'上一张的发送结果还不能确认，先不重复发送。请核对后再说出新的画面要求。');return true;}
+   action=retry.action;
+  }
   if(!c.private_art_enabled){notice(b,'私聊绘图目前已关闭。使用 /lls pdraw on 可以开启。');return true;}
-  if(b.has_image||b.unsupported){notice(b,'这次请直接 @ 我并用文字描述画面，暂不依赖附件或引用图片。');return true;}
+  if(b.has_image||b.unsupported){notice(b,'这次请用文字描述画面，暂不依赖附件或引用图片。');return true;}
   if(!artwork){notice(b,'画室暂时不可用，这次没有提交绘图。');return true;}
   store.db.prepare("INSERT INTO qq_private_art_jobs VALUES (?,?,?,?,'reserving',NULL,NULL,?,NULL,?)").run(b.request_id,c.bot_qq,c.owner_qq,b.session,action.scene,now().getTime());
   let job;
@@ -51,6 +92,6 @@ function createQQPrivateArt({store,getConfig,artwork,now,respond}){
  function unknown(out){store.db.prepare("UPDATE qq_private_art_jobs SET state='unknown',error='delivery_unknown' WHERE outbox_id=?").run(out.id);}
  function feedback(request,session){const row=store.db.prepare('SELECT * FROM qq_private_art_jobs WHERE request_id=? AND session=?').get(request,session);return allowed(row)&&['rendering','ready','sent'].includes(row.state)?{state:row.state,scene:row.scene,image_delivered:row.state==='sent'}:null;}
  function recent(){const c=getConfig();return store.db.prepare('SELECT scene,state,error,job_id FROM qq_private_art_jobs WHERE bot=? AND owner=? AND session=? ORDER BY created_ms DESC,rowid DESC LIMIT 3').all(c.bot_qq,c.owner_qq,c.session_id).map(({job_id,...row})=>{let review;try{review=artwork?.get(job_id)?.attempts?.at(-1)?.review;}catch{}return {...row,visually_checked:review?.passed===true,visual_description:review?.passed===true?String(review.observations||'').slice(0,450):''};});}
- return {accept,tick,segment,canDeliver,sent,unknown,feedback,recent,cancelPending,close(){closed=true;},status:()=>({private_art_enabled:getConfig().private_art_enabled,private_art_available:!!artwork,private_art_daily_limit:null,private_art_trigger:'explicit_mention',private_art_pending:store.db.prepare("SELECT COUNT(*) AS n FROM qq_private_art_jobs WHERE state IN ('reserving','rendering','ready')").get().n})};
+  return {accept,tick,segment,canDeliver,sent,unknown,feedback,recent,cancelPending,close(){closed=true;},status:()=>({private_art_enabled:getConfig().private_art_enabled,private_art_available:!!artwork,private_art_daily_limit:null,private_art_trigger:'semantic_request',private_art_pending:store.db.prepare("SELECT COUNT(*) AS n FROM qq_private_art_jobs WHERE state IN ('reserving','rendering','ready')").get().n})};
 }
-module.exports={createQQPrivateArt,privateMention};
+module.exports={createQQPrivateArt,privateMention,isDrawingRetry,directPrivateAction,privateIntentCandidate};

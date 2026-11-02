@@ -1,8 +1,11 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
-const {archiveEntriesSafe,fetchDependency,installPreparedLoader}=require('../scripts/prepare-game-loader.cjs');
+const {archiveEntriesSafe,fetchDependency,installPreparedLoader,x64LaunchScript}=require('../scripts/prepare-game-loader.cjs');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-loader-installer-'));
 try{
+ const original='#!/bin/sh\n# upstream notice\narchpreference="arm64,x86_64"\nexec arch "$@"\n';
+ const configured=x64LaunchScript(original);assert.equal(configured,original.replace('arm64,x86_64','x86_64'));assert.equal(x64LaunchScript(configured),configured);
+ assert.throws(()=>x64LaunchScript('archpreference="arm64"\n'),/架构设置/);assert.throws(()=>x64LaunchScript(original+original),/架构设置/);
  assert.equal(archiveEntriesSafe(['./host/fxr/file','BepInEx/core/file.dll']),true);for(const bad of [['../file'],['/tmp/file'],['dir/../../file'],['dir\\file']])assert.equal(archiveEntriesSafe(bad),false);
  const bytes=Buffer.from('fixture upstream archive'),sha256=crypto.createHash('sha256').update(bytes).digest('hex');let downloads=0;
  const options={log:()=>{},run:(_cmd,args)=>{downloads++;assert.ok(args.includes('--proto-redir'));fs.writeFileSync(args.at(-1),bytes);}};

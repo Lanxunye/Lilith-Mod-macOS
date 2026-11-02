@@ -5,6 +5,12 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {execFileSync}=require('node:child_process');
 const digest=(file,algorithm='sha256')=>crypto.createHash(algorithm).update(fs.readFileSync(file)).digest('hex');
 const exists=file=>!!fs.lstatSync(file,{throwIfNoEntry:false});
+function x64LaunchScript(source){
+ const lines=source.match(/^archpreference="(?:arm64,x86_64|x86_64)"\r?$/gm)||[];
+ if(lines.length!==1)throw Error('加载器启动脚本的架构设置与固定版本不符，未安装。');
+ return source.replace(/^archpreference="(?:arm64,x86_64|x86_64)"\r?$/m,'archpreference="x86_64"');
+}
+function hasX64LaunchScript(game){try{return /^archpreference="x86_64"\r?$/m.test(fs.readFileSync(path.join(game,'run_bepinex.sh'),'utf8'));}catch{return false;}}
 function archiveEntriesSafe(names){return names.every(name=>name&&!name.includes('\0')&&!name.includes('\\')&&!name.startsWith('/')&&!name.split('/').includes('..'));}
 function fetchDependency(spec,cache,{log=console.log,run=execFileSync}={}){
  const url=new URL(spec.url);if(url.protocol!=='https:'||url.username||url.password)throw Error('依赖下载地址无效。');
@@ -24,7 +30,7 @@ function prefetch(root,base,options={}){
 function prepareGameLoader(root,game,base,{log=console.log,run=execFileSync}={}){
  const metadata=JSON.parse(fs.readFileSync(path.join(root,'macos-release.json'))),core=path.join(game,'BepInEx/core'),loader=path.join(core,'BepInEx.Unity.IL2CPP.dll');
  const companion=path.join(core,'LilithLoaderCompat.dll'),dispatch=path.join(core,'liblilith_probe_dispatch.dylib');
- if(fs.existsSync(loader)&&digest(loader)===metadata.artifacts.loader.sha256&&fs.existsSync(companion)&&digest(companion)===metadata.artifacts.loader_compat.sha256&&fs.existsSync(dispatch)&&digest(dispatch)===metadata.artifacts.loader_dispatch.sha256&&['run_bepinex.sh','libdoorstop.dylib','dotnet/libcoreclr.dylib'].every(f=>fs.existsSync(path.join(game,f)))){log('兼容加载器已就绪，保留现有互操作文件。');return {reused:true};}
+ if(fs.existsSync(loader)&&digest(loader)===metadata.artifacts.loader.sha256&&fs.existsSync(companion)&&digest(companion)===metadata.artifacts.loader_compat.sha256&&fs.existsSync(dispatch)&&digest(dispatch)===metadata.artifacts.loader_dispatch.sha256&&hasX64LaunchScript(game)&&['run_bepinex.sh','libdoorstop.dylib','dotnet/libcoreclr.dylib'].every(f=>fs.existsSync(path.join(game,f)))){log('兼容加载器已就绪，保留现有互操作文件。');return {reused:true};}
  const deps=JSON.parse(fs.readFileSync(path.join(root,'dependencies-macos.json')));
  if(fs.existsSync(loader)&&![deps.bepinex.original_loader_sha256,metadata.artifacts.loader.sha256].includes(digest(loader)))throw Error('检测到不同版本的加载器，已保留。请使用干净游戏目录，或参阅安装帮助。');
  for(const name of ['BepInEx','dotnet','LilithMod'])if(exists(path.join(game,name))&&fs.lstatSync(path.join(game,name)).isSymbolicLink())throw Error('附加组件目录是符号链接，拒绝覆盖：'+name);
@@ -43,6 +49,7 @@ function prepareGameLoader(root,game,base,{log=console.log,run=execFileSync}={})
   const overlay=path.join(stage,'ready');fs.mkdirSync(overlay);for(const name of ['BepInEx','dotnet']){if(exists(path.join(game,name)))fs.cpSync(path.join(game,name),path.join(overlay,name),{recursive:true,verbatimSymlinks:true});fs.cpSync(path.join(archive,name),path.join(overlay,name),{recursive:true});}
   fs.mkdirSync(path.join(overlay,'BepInEx/config'),{recursive:true});if(!fs.existsSync(path.join(overlay,'BepInEx/config/BepInEx.cfg')))fs.copyFileSync(path.join(root,'packaging/BepInEx.cfg'),path.join(overlay,'BepInEx/config/BepInEx.cfg'));
   for(const name of ['run_bepinex.sh','libdoorstop.dylib','.doorstop_version'])fs.copyFileSync(path.join(archive,name),path.join(overlay,name));fs.chmodSync(path.join(overlay,'run_bepinex.sh'),0o755);
+  const launch=path.join(overlay,'run_bepinex.sh');fs.writeFileSync(launch,x64LaunchScript(fs.readFileSync(launch,'utf8')));
   const names=['BepInEx','dotnet','run_bepinex.sh','libdoorstop.dylib','.doorstop_version'];
   for(const [name,target]of [['Data','Lilith.app/Contents/Resources/Data'],['GameAssembly.dylib','Lilith.app/Contents/Frameworks/GameAssembly.dylib']]){
    if(!exists(path.join(game,name))){fs.symlinkSync(target,path.join(overlay,name));names.push(name);}
@@ -57,4 +64,4 @@ function installPreparedLoader(prepared,game,backup){
  catch(e){for(const name of completed.reverse()){const target=path.join(game,name),old=path.join(prepared.stage,'old',name);if(exists(target))fs.rmSync(target,{recursive:true,force:true});if(exists(old))fs.renameSync(old,target);}throw Error('加载器安装失败，已恢复原目录；'+e.message);}
  finally{fs.rmSync(prepared.stage,{recursive:true,force:true});}
 }
-module.exports={archiveEntriesSafe,fetchDependency,prefetch,prepareGameLoader,installPreparedLoader};
+module.exports={archiveEntriesSafe,fetchDependency,prefetch,prepareGameLoader,installPreparedLoader,x64LaunchScript};

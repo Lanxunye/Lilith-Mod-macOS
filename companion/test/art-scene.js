@@ -1,12 +1,13 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {visualState,fallbackScene,validateScenePlan,fallbackDirection}=require('../src/art-scene'),{createArtwork,buildArtPrompt}=require('../src/artwork');
+const {visualState,fallbackScene,validateScenePlan,fallbackDirection}=require('../src/art-scene'),{createArtwork,buildArtPrompt,normalizeAction}=require('../src/artwork');
 const profile=require('../../character/art-direction.json'),root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-art-scene-'));
 const action={kind:'illustration',scene:'画一张你睡觉的样子',mood:'gentle'};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC1lEQVR42mP8/x8AAwMCAO+a7gAAAABJRU5ErkJggg==','base64');
 const direction=fallbackDirection(),validPlan=()=>({scene,art_direction:direction,orientation:'square'});
 const scene='Lilith is peacefully asleep, lying on her side in bed, her head on a pillow. Both eyelids are fully closed. A light blanket covers her body, with soft moonlight in a quiet bedroom.';
 (async()=>{try{
+ const long='复杂场景要求。'.repeat(400)+'LONG_ART_END';assert.equal(normalizeAction({kind:'illustration',scene:long}).scene,long);const longPlan={scene:'Lilith reads beside plants in a peaceful garden. '.repeat(80),art_direction:{...direction,style:'Refined linework and subtle reflected light. '.repeat(20)},orientation:'square'};assert.ok(validateScenePlan(longPlan,{scene:'温室阅读'}).scene.length>1500);
  assert.equal(visualState('穿睡衣看书').sleeping,false);assert.equal(visualState('画你失眠睡不着的样子').sleeping,false);
  assert.match(fallbackScene({...action,scene:'画你趴在桌上睡觉'}).scene,/folded arms at a desk/);
  assert.match(fallbackScene({...action,scene:'画你坐着睡着的样子'}).scene,/chair/);

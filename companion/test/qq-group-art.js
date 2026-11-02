@@ -20,6 +20,7 @@ async function draw(group='444444'){const before=jobs.size;event(undefined,group
 const imageCount=()=>sends.filter(s=>s.message.some(m=>m.type==='image')).length;
 (async()=>{try{
  open();bridge.configure({enabled:true,paused:false,bot_qq:'222222',owner_qq:'111111',group_enabled:true,group_ids:['444444','555555'],group_art_enabled:true,api_token:'token',event_secret:'secret',min_interval_ms:1000,max_per_minute:20,quiet_ms:0});
+ for(const s of ['尝试画你在花园读书','试试画你开心的样子','再画你戴着围巾的样子'])assert.ok(parseDrawingRequest(s));assert.equal(parseDrawingRequest('上次画你在花园的那张很好看'),null);assert.ok(parseDrawingRequest('画一张图。'+'画面细节。'.repeat(500)));
  assert.equal(parseDrawingRequest('不要画一张图'),null);assert.equal(parseDrawingRequest('这幅画很漂亮'),null);
  event(undefined,'444444',false);await tick();assert.equal(jobs.size,0);assert.equal(chatCalls,1,'selective conversation cannot generate an image');
  event('@222222 画一张图','444444',false);await tick();assert.equal(jobs.size,0,'textual mention is not an actual @');

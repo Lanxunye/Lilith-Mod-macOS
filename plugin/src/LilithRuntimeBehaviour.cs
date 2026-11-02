@@ -263,6 +263,8 @@ public sealed class LilithRuntimeBehaviour
                     StopCurrentTask,
                     () => _speechBridge.Toggle(_client, _lifetime.Token));
                 ChatState.View.SetMessages(ChatState.Model.Messages);
+                ChatState.View.Hide();
+                LilithModPlugin.PluginLog.LogInfo("LILITH_MAC_STARTUP_WINDOWS_HIDDEN: chat and studio open only on request or new artwork");
                 LilithModPlugin.PluginLog.LogInfo("Unity chat view initialized");
             }
             catch (Exception error)

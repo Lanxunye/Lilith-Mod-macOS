@@ -25,6 +25,7 @@ async function ensureServices(options={}){
  const root=options.root||process.env.LILITH_AI_DATA_DIR||path.join(os.homedir(),'Library/Application Support/LilithAI');
  const support=options.support||__dirname,config=read(path.join(root,'config.json'))||{},settings=read(path.join(root,'startup-services.json'))||{};
  const start=options.background||background,exists=options.processExists||processExists,run=options.execute||execute;
+ if(options.only!==undefined&&options.only!=='comfy')throw Error('不支持的单项服务');
  const waitMs=options.waitMs||25000,checkOnly=options.checkOnly===true,report={at:new Date().toISOString(),check_only:checkOnly,services:{}};
  const log=options.log||(()=>{}),put=(name,state,message)=>{report.services[name]={state,message};log(labels[name]+'：'+message);};
  fs.mkdirSync(root,{recursive:true,mode:0o700});const release=await acquire(root);
@@ -37,8 +38,11 @@ async function ensureServices(options={}){
   if(await occupied(u))throw Error('端口已占用但后台鉴权未通过，未启动重复进程');
   const script=path.join(support,'companion-service.cjs');if(!fs.existsSync(script))throw Error('缺少聊天后台启动脚本');
   const env={...process.env,LILITH_AI_DATA_DIR:root};delete env.LILITH_GAME_PID;
-  await run(process.execPath,[script,'start'],{env,timeout:15000,maxBuffer:16384});
-  await api('/v1/qq');put('companion','started','已启动常驻后台');return true;
+  let launchError;try{await run(process.execPath,[script,'start'],{env,timeout:15000,maxBuffer:16384});}catch(e){launchError=e;}
+  // A cold SDK import can outlive the launcher's short readiness window.
+  // Authenticate the existing process before deciding that startup failed; never spawn twice.
+  if(!await waitFor(async()=>{await api('/v1/qq');return true;},waitMs))throw Error(launchError?'聊天后台仍未就绪，请查看本机启动日志':'聊天后台启动后未通过连接检查');
+  put('companion','started','已启动常驻后台');return true;
  }
  async function dsh(){
   if(!config.integrations?.dsh?.enabled){put('dsh','disabled','配置未启用');return;}
@@ -82,9 +86,12 @@ async function ensureServices(options={}){
   if(await waitFor(probe,waitMs))put('comfy','started','绘图后端已启动');else put('comfy','attention','进程已启动，尚未就绪；请查看本机启动日志');
  }
  const safe=async(name,fn)=>{try{return await fn();}catch(e){const message=e.code==='ENOENT'?'缺少已配置的安装文件':e.code==='EACCES'?'系统拒绝访问已配置的服务':e.message;put(name,'error',String(message).replace(/Bearer\s+\S+/gi,'[隐藏]').slice(0,220));return false;}};
- try{if(await safe('companion',companion))await Promise.allSettled([safe('dsh',dsh),safe('qq',qq),safe('comfy',comfy)]);
-  else{for(const name of ['dsh','qq','comfy'])put(name,'unavailable','聊天后台未就绪，请先检查后台');}
-  write(path.join(root,checkOnly?'startup-check.json':'startup-status.json'),report);return report;
+ try{if(options.only==='comfy')await safe('comfy',comfy);
+  else{const connected=await safe('companion',companion);
+   await Promise.allSettled([safe('comfy',comfy),...(connected?[safe('dsh',dsh),safe('qq',qq)]:[])]);
+   if(!connected)for(const name of ['dsh','qq'])put(name,'unavailable','聊天后台未就绪，请先检查后台');
+  }
+  write(path.join(root,options.only==='comfy'?'comfy-readiness.json':checkOnly?'startup-check.json':'startup-status.json'),report);return report;
  }finally{release();}
 }
 if(require.main===module)ensureServices({checkOnly:process.argv.includes('--check'),log:console.log}).then(r=>{if(Object.values(r.services).some(x=>['error','unavailable','attention'].includes(x.state)))process.exitCode=1;}).catch(e=>{console.error('服务启动检查：'+e.message);process.exitCode=1;});

@@ -3,8 +3,9 @@ const fs=require('node:fs'),crypto=require('node:crypto');
 const LIMIT=10;
 function parseDrawingRequest(text){
  text=String(text||'').trim();
- if(!text||text.length>1400||/(?:不要|别|不用|无需|停止|关闭).{0,12}(?:画|绘|生图|生成)/.test(text))return null;
- if(!/(?:^\/draw\s+|画(?:一[张幅个]|张|幅|个|一下|出)|(?:请|帮我|给我|为我).{0,8}画|生图|绘制|生成.{0,10}(?:图|画))/i.test(text))return null;
+ if(!text||/(?:不要|别|不用|无需|停止|关闭).{0,12}(?:画|绘|生图|生成)/.test(text))return null;
+ const personal=/画(?:你|我|自己|莉莉丝)/.test(text)&&(/^(?:那就|再|来|画)/.test(text)||/(?:想|希望|要|麻烦|请|试着|试试|尝试|帮|给|用|能不能|可以)/.test(text))&&!/(?:上次|之前|刚才|已经|曾经).{0,15}画/.test(text);
+ if(!personal&&!/(?:^\/draw\s+|画(?:一[张幅个只套对]|张|幅|个|一下|出)|(?:请|帮我|给我|为我).{0,8}画|生图|绘制|生成.{0,10}(?:图|画))/i.test(text))return null;
  return {kind:'illustration',scene:text.replace(/^\/draw\s+/i,'').trim(),mood:'gentle',caption:'',reason:'群成员明确 @ 请求绘图'};
 }
 function createQQGroupArt({store,getConfig,artwork,now,day,groupAllowed,respond}){

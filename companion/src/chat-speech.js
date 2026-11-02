@@ -51,7 +51,7 @@ function createChatSpeech({root,store,...options}){
  async function synthesize(text,signal=new AbortController().signal,context={}){
   const clean=spokenText(text);if(!clean||clean.length>500)throw fault('invalid_speech_text');
   await ensureBackend(signal);
-    const response=await request('http://127.0.0.1:8875/local/lilith/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:clean,...speechPlan(clean,context)}),signal:AbortSignal.any([signal,AbortSignal.timeout(60000)])});
+    const response=await request('http://127.0.0.1:8875/local/lilith/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:clean,...speechPlan(clean,context),source:context.channel==='qq_group'?'qq_group':context.channel==='qq'?'qq':'desktop'}),signal:AbortSignal.any([signal,AbortSignal.timeout(60000)])});
     if(!response.ok||!/^audio\/wav/i.test(response.headers.get('content-type')||''))throw fault('speech_synthesis_failed');
     const size=Number(response.headers.get('content-length')||0);if(size>16*1024*1024)throw fault('speech_audio_too_large');
     const pieces=[];let total=0;for await(const data of response.body){total+=data.length;if(total>16*1024*1024)throw fault('speech_audio_too_large');pieces.push(data);}
@@ -93,6 +93,7 @@ function createChatSpeech({root,store,...options}){
   }}while(rows.length===100);};
  const timer=options.autoTick===false?null:setInterval(()=>{try{poll();}catch{}},250);timer?.unref();publish();
  return {status:snapshot,poll,enqueue,stop,synthesize,
+  wake:()=>ensureBackend(new AbortController().signal),
   async waitForText(id){poll();if(textStates.get(id)!=='pending')return;await new Promise(resolve=>{const waiters=textWaiters.get(id)||[];waiters.push(resolve);textWaiters.set(id,waiters);});},
   visibleMessages(rows){poll();const blocked=rows.findIndex(row=>textStates.get(row.id)==='pending');return blocked<0?rows:rows.slice(0,blocked);},
   async health(){try{const r=await request('http://127.0.0.1:8875/local/lilith/health',{signal:AbortSignal.timeout(2000)});const j=await r.json();return {online:r.ok&&j.adapter_sha256===ADAPTER,loaded:j.loaded===true};}catch{return {online:false,loaded:false};}},

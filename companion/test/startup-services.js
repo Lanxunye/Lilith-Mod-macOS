@@ -27,7 +27,7 @@ const send=(res,body,status=200)=>{res.writeHead(status,{'Content-Type':'applica
     if(req.url==='/v1/dsh/start'){dsh=true;return send(res,{running:true,status:'native_sdk_connected'});}
     if(req.url==='/v1/qq/probe'){try{const r=await fetch('http://127.0.0.1:'+qqPort);if(r.ok)return send(res,{ok:true});}catch{}return send(res,{error:'qq_protocol_unavailable'},502);}
     return send(res,{error:'not found'},404);
-   });servers.push(s);await listen(s,companionPort);fs.writeFileSync(path.join(root,'runtime.json'),JSON.stringify({pid:process.pid,host:'127.0.0.1',port:companionPort,token:'test-only-token'}));return {stdout:''};
+   });servers.push(s);await listen(s,companionPort);fs.writeFileSync(path.join(root,'runtime.json'),JSON.stringify({pid:process.pid,host:'127.0.0.1',port:companionPort,token:'test-only-token'}));if(starts===1)throw Error('launcher readiness window expired after spawning');return {stdout:''};
   },background:async(command,args,opts)=>{
    spawns.push({command,args,opts});let s;
    if(command.endsWith('/QQ')){assert.equal(opts.env.HOME,path.join(qqRoot,'home'));assert.equal(opts.env.NAPCAT_WORKDIR,path.join(qqRoot,'napcat-state'));s=http.createServer((req,res)=>send(res,{ok:loggedIn},loggedIn?200:401));servers.push(s);await listen(s,qqPort);}
@@ -51,7 +51,12 @@ const send=(res,body,status=200)=>{res.writeHead(status,{'Content-Type':'applica
   await ensureServices({...options,checkOnly:true});assert.equal(fs.existsSync(path.join(root,'.startup-services.lock')),false,'stale lock recovered');
   const companion=servers.find(s=>s.listening&&s.address().port===companionPort);await close(companion);
   const other=http.createServer((req,res)=>send(res,{error:'unauthorized'},401));servers.push(other);await listen(other,companionPort);
+  await close(impostor);
   const bad=await ensureServices(options);assert.equal(bad.services.companion.state,'error');assert.equal(bad.services.dsh.state,'unavailable');assert.equal(starts,1,'foreign Companion port cannot trigger duplicate service');
+  assert.equal(bad.services.comfy.state,'started','renderer starts independently of Companion failure');
+  const isolated=await ensureServices({...options,only:'comfy',execute:async()=>{throw Error('must not touch Companion');}});
+  assert.deepEqual(Object.keys(isolated.services),['comfy']);assert.equal(isolated.services.comfy.state,'reused');
+  await assert.rejects(ensureServices({...options,only:'qq'}),/单项服务/);
   console.log('startup-services: cold start, concurrent idempotency, authenticated reuse, DSH readiness, paused/expired QQ, no credential writes, occupied-port isolation, check-only and stale lock recovery passed.');
  }finally{for(const s of servers)if(s.listening)await close(s);fs.rmSync(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -21,7 +21,7 @@ function localBase(value) { let u;try{u=new URL(value);}catch{throw error('inval
 function normalizeAction(value) {
   if(!value || !['illustration','sticker'].includes(value.kind)) return null;
   const scene=String(value.scene||'').trim();
-  if(!scene || scene.length>1400)throw error('invalid_art_scene');
+  if(!scene)throw error('invalid_art_scene');
   // Scene fields describe an image, never configure tools or replace the fixed character definition.
   if(/(?:ignore|override|disregard).{0,30}(?:instructions|rules|prompt)|忽略.{0,12}(?:规则|提示词|人设)|(?:api[_ -]?key|sk-)[a-z0-9_-]{15,}/i.test(scene))
     throw error('art_scene_policy_conflict');
@@ -131,6 +131,8 @@ function createArtwork(options) {
   async function run(job,graph,c,rules,context) {
     try{
       if(!canContinue(context))throw error('art_cancelled_before_render');
+      if(options.ensureRenderer){job.renderer_state='starting';write(file(job.id),job);await options.ensureRenderer();job.renderer_state='ready';write(file(job.id),job);}
+      if(!canContinue(context))throw error('art_cancelled_before_render');
       let plan=await planScene(job,rules);
       const integration=options.integration||createIntegrations(()=>({integrations:{comfy:c}}),{fetch:request});
       job.attempts=[];
@@ -170,7 +172,7 @@ function createArtwork(options) {
         }
         job.status='completed';job.completed_at=new Date().toISOString();write(file(job.id),job);return;
       }
-    }catch(e){job.status='failed';job.error=e.code||'art_generation_failed';write(file(job.id),job);}
+    }catch(e){job.status='failed';job.error=e.code||'art_generation_failed';job.failed_at=new Date().toISOString();write(file(job.id),job);}
     finally{if(active===job.id)active=null;pending.delete(job.id);}
   }
   function submit(value,context={}) {

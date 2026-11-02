@@ -78,8 +78,7 @@ internal sealed class UnityChatView : IChatView
     {
         if (id is null || !Guid.TryParse(id, out _)) return null;
         if (_stickerTextures.TryGetValue(id, out var cached)) return cached;
-        string file = Path.Combine(ModPaths.DataRoot, "artwork", id + ".png");
-        if (!File.Exists(file) || new FileInfo(file).Length > 32 * 1024 * 1024) return null;
+        if (!ArtworkAssetLocator.TryResolve(Path.Combine(ModPaths.DataRoot, "artwork"), id, out string file)) return null;
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         if (!ImageConversion.LoadImage(texture, File.ReadAllBytes(file), false) || texture.width > 4096 || texture.height > 4096)
         { Object.Destroy(texture); return null; }

@@ -1,12 +1,12 @@
 {
-  "version": "0.3.4-macos.dev16",
-  "date": "2026-10-30",
+  "version": "0.3.4-macos.dev17",
+  "date": "2026-11-02",
   "game_version": "1.1.0",
   "unity_version": "2021.3.45f2",
   "architecture": "x86_64; Apple Silicon uses Rosetta",
   "bepinex": "6.0.0-be.790+4e98359",
-  "node_tests": 92,
-  "managed_tests": 7,
+  "node_tests": 95,
+  "managed_tests": 8,
   "release_readiness": "online_game_setup_with_locally_patched_loader",
   "features": {
     "dsh_chat_only": true,
@@ -19,11 +19,14 @@
     "qq_sticker_reasoning": "off",
     "vision_cache": true,
     "usage_meter": "main_and_aux_sdk_events_only",
-    "full_screen_spaces": "unsupported_disabled_by_design"
+    "full_screen_spaces": "unsupported_disabled_by_design",
+    "startup_windows_hidden": true,
+    "private_art_trigger": "semantic_request",
+    "art_renderer_on_demand": true
   },
   "artifacts": {
     "plugin": {
-      "sha256": "f846d2d9d8aeb66715da7fa7bb13d3bda5726ef1920cc60d45b67e1a32670c38"
+      "sha256": "988edc96b7cdde3475b7ebce042f1451e978a6e52d6f1063b668f3ccf7dd0b1b"
     },
     "native_bridge": {
       "sha256": "39eb60a4d6bb67357ccbe01a8d62618095127bdf686ab1420ee56a35277d6e26"

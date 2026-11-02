@@ -2,6 +2,7 @@
 const token = new URLSearchParams(location.hash.slice(1)).get('token') || sessionStorage.getItem('lilith-local-token') || '';
 if (token) { sessionStorage.setItem('lilith-local-token', token); history.replaceState(null, '', location.pathname); }
 const $ = id => document.getElementById(id);
+let voiceLibrary=null;
 let config = {}, facts = [], playerName = '你', selectedTaskId = '', taskSignature = '';
 function notice(text) { $('notice').textContent = text; }
 async function api(path, options = {}) {
@@ -12,11 +13,17 @@ async function api(path, options = {}) {
   return value;
 }
 function tab(name) {
+  if(name==='speech')void loadVoiceLibrary();
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== name;
   for (const button of document.querySelectorAll('nav button')) button.classList.toggle('active', button.dataset.tab === name);
   document.title = name === 'chat' ? '莉莉丝 · 聊天' : '莉莉丝 · Mod 设置';
 }
 for (const button of document.querySelectorAll('nav button')) button.onclick = () => tab(button.dataset.tab);
+function loadVoiceLibrary(){
+ if(!voiceLibrary)voiceLibrary=new window.LilithVoiceLibrary($('speech-library'),{api:(suffix,options)=>api('/v1/speech/library'+suffix,options),audio:async id=>{const r=await fetch('/v1/speech/library/audio/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('voice_file_missing');return r.blob();}});
+ return voiceLibrary.load();
+}
+
 const fields = [
   ['DSH 原生对话', [['network.proxy_url','HTTP / HTTPS 代理（留空沿用本机）','url']]],
   ['角色与对话', [
@@ -140,7 +147,7 @@ $('name-form').onsubmit=event=>{event.preventDefault();updateName('apply');};
   const state=await api('/v1/game-state');playerName=state.PlayerName||state.player_name||'你';
   $('player-name').value=playerName;
   const memory=await api('/v1/player-memory');facts=memory.facts||[];renderMemory();await historyLoad();
-  $('connection').textContent='DSH 原生对话';tab(location.pathname.endsWith('/qq')?'qq':location.pathname.endsWith('/art')?'art':location.pathname.endsWith('/chat')?'chat':'settings');
+  $('connection').textContent='DSH 原生对话';tab(location.pathname.endsWith('/speech')?'speech':location.pathname.endsWith('/qq')?'qq':location.pathname.endsWith('/art')?'art':location.pathname.endsWith('/chat')?'chat':'settings');
   if(location.pathname.endsWith('/art'))await artLoad(true);await taskLoad();
   await dshLoad();await speechLoad();
 }catch(error){$('connection').textContent='未连接';notice(error.message);tab('settings');}})();
@@ -174,6 +181,7 @@ async function taskLoad(){
   }
 }
 const artImages=new Map();let artSignature='';
+const artErrors={comfy_offline:'本机 ComfyUI 未运行，请启动后重试。',comfy_startup_unavailable:'小画室启动组件缺失，请检查 Mod 安装。',comfy_startup_failed:'ComfyUI 未能启动，请查看本机 comfy-startup.log。',integration_unreachable:'绘图过程中连接中断，请检查 ComfyUI 是否仍在运行。'};
 const artStatuses={queued:'等待构思',planning:'正在构思画面',rendering:'正在本机绘制',reviewing:'正在核对成图',revising:'正在修正画面',completed:'已完成',failed:'未能完成'};
 async function loadArtImage(job,canvas){
   let image=artImages.get(job.id);
@@ -189,7 +197,7 @@ async function loadArtImage(job,canvas){
     ctx.font=`600 ${font}px "PingFang SC",sans-serif`;ctx.fillText(job.caption,size/2,size+(canvas.height-size)/2,size*.92);}
 }
 async function artLoad(force=false){try{
-  const {jobs}=await api('/v1/art/jobs');const signature=JSON.stringify(jobs.map(j=>[j.id,j.status]));
+  const {jobs}=await api('/v1/art/jobs');const signature=JSON.stringify(jobs.map(j=>[j.id,j.status,j.renderer_state,j.error]));
   if(signature===artSignature&&!force)return;artSignature=signature;$('art-jobs').replaceChildren();
   $('art-state').textContent=config.integrations?.comfy?.enabled?'本机绘图已启用；先构思画面，再绘制和核对，通过后才展示成图。':'绘图未启用，请在扩展服务配置本机工作流。';
   for(const job of jobs.slice(0,20)){const card=document.createElement('article');card.className='art-card';
@@ -200,7 +208,7 @@ async function artLoad(force=false){try{
       loadArtImage(job,canvas).then(()=>{save.disabled=false;}).catch(e=>notice(e.message));
       save.onclick=()=>canvas.toBlob(blob=>{if(!blob)return;
         const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`lilith-${job.kind}-${job.id}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');card.append(save);
-    }else{const status=document.createElement('p');status.textContent=job.error||'生成进度会自动更新，完成后也会出现在游戏内。';card.append(status);}
+    }else{const status=document.createElement('p');status.textContent=(artErrors[job.error]?artErrors[job.error]+' ('+job.error+')':job.error)||(job.renderer_state==='starting'?'正在连接本机画室，首次启动可能需要稍等。':'生成进度会自动更新，完成后也会出现在游戏内。');card.append(status);}
     const details=document.createElement('details'),summary=document.createElement('summary'),prompt=document.createElement('pre');summary.textContent='查看绘图依据与提示词';
     prompt.textContent=`${job.source==='autonomous'?'莉莉丝自主选择':'手动绘制'} · ${job.profile_version}\n${job.reason||''}\n${job.final_prompt||''}`;details.append(summary,prompt);card.append(details);$('art-jobs').append(card);}
 }catch(e){$('art-state').textContent=e.message;}}
@@ -223,7 +231,7 @@ const qqFields=[['QQ 账号与连接',[
   ['event_secret','事件签名 Secret','password'],['mirror_desktop','同步绑定后的电脑端新对话','checkbox'],
   ['group_enabled','启用白名单群聊','checkbox'],['group_ids','允许的群号（JSON 字符串数组）','json'],
   ['group_art_enabled','群聊本地生图（仅明确 @ 请求；每群每天最多 10 张）','checkbox'],
-  ['private_art_enabled','主人私聊绘图（明确 @ 请求；不设每日次数上限）','checkbox'],
+  ['private_art_enabled','主人私聊绘图（语义触发，无需 @；不设每日次数上限）','checkbox'],
   ['min_interval_ms','发送最小间隔（毫秒）','number'],['max_per_minute','每分钟发送上限','number']]],
  ['群聊参与与节奏',[
  ['mind_mode','统一交流状态（不会解除暂停或开启回复）','select',['off','observe','active']],
@@ -243,7 +251,7 @@ async function qqLoad(render=true){
   $('qq-state').textContent='本机版本 '+(value.local_build||'未知')+' · '+$('qq-state').textContent;
   $('qq-state').textContent+=' 群聊生图'+(value.group_art_enabled?'开启':'关闭')+'，每群每天最多 10 张，仅明确 @ 触发。';
   $('qq-state').textContent+=' 联网：'+(value.search_enabled?'私聊'+(value.private_search_enabled?'开':'关')+'／群聊'+(value.group_search_enabled?'开':'关'):'关闭')+(value.web_search?'，私聊今日请求 '+value.web_search.daily_used+'/'+value.web_search.daily_limit+(value.web_search.last_error?'，错误 '+value.web_search.last_error:''):'')+'。';
-  $('qq-state').textContent+=' 私聊绘图'+(value.private_art_enabled?'开启':'关闭')+'，@触发、不限次数；/lls pdraw on / off。';
+  $('qq-state').textContent+=' 私聊绘图'+(value.private_art_enabled?'开启':'关闭')+'，语义触发、无需@、不限次数；/lls pdraw on / off。';
   $('qq-groups').textContent=JSON.stringify({art:{enabled:value.group_art_enabled,scope:value.group_art_budget_scope,groups:value.group_art_groups,pending:value.group_art_pending},date:value.group_day,timezone:value.group_timezone,used:value.group_daily_used,limit:value.group_daily_limit,round_limit:value.group_round_limit,rounds:value.group_rounds},null,2);
   $('qq-deliveries').textContent=JSON.stringify(value.outbox,null,2);
   $('qq-capabilities').textContent=JSON.stringify({web_search:value.web_search,vision:value.vision_status,voice:value.voice_status,group_voice_enabled:value.group_voice_enabled,voice_mode:value.voice_mode,error:value.capability_error,owner_sticker_count:value.owner_sticker_count,meme_library_count:value.meme_library_count,meme_library_animated:value.meme_library_animated,private_art_enabled:value.private_art_enabled,private_art_pending:value.private_art_pending,group_art_enabled:value.group_art_enabled,group_art_groups:value.group_art_groups,group_stickers_enabled:value.group_stickers_enabled,private_stickers_enabled:value.private_stickers_enabled,private_sticker_cadence:value.private_sticker_cadence,collection_status:value.collection_status,collection_failed:value.collection_failed,stickers:value.stickers,mode:value.participation_mode},null,2);

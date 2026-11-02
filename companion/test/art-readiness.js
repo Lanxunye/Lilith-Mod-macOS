@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createArtReadiness}=require('../src/art-readiness');
+const {createArtwork}=require('../src/artwork');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-art-ready-'));
+const cfg={integrations:{comfy:{enabled:true,autonomous_enabled:true,base_url:'http://127.0.0.1:8188',workflow:{'1':{class_type:'CLIPTextEncode',inputs:{text:''}}},prompt_node_id:'1',prompt_input:'text',cooldown_seconds:0}}};
+(async()=>{try{
+ let online=false,starts=0,fail=false;
+ const ready=createArtReadiness({dataRoot:root,getConfig:()=>cfg,fetch:async()=>{if(!online)throw Error('offline');return Response.json({system:{}});},startup:async options=>{assert.equal(options.only,'comfy');assert.equal(options.root,root);starts++;await new Promise(r=>setTimeout(r,10));online=!fail;return {services:{comfy:{state:fail?'error':'started'}}};}});
+ await assert.rejects(ready(),{code:'comfy_offline'});assert.equal(starts,0,'no implicit auto-start consent');
+ fs.writeFileSync(path.join(root,'startup-services.json'),JSON.stringify({comfy:{enabled:true}}));
+ await Promise.all([ready(),ready(),ready()]);assert.equal(starts,1,'concurrent requests share one start');
+ await ready();assert.equal(starts,1,'online service is reused');
+ online=false;fail=true;await assert.rejects(ready(),{code:'comfy_startup_failed'});assert.equal(starts,2);
+ let planned=0,submitted=0;
+ const artwork=createArtwork({dataRoot:root,getConfig:()=>cfg,ensureRenderer:ready,scenePlanner:async()=>{planned++;},integration:{submitImage:async()=>{submitted++;}}});
+ const job=artwork.submit({kind:'illustration',scene:'莉莉丝在书桌前玩手机'},{sessionId:'desktop-pet',requestId:'renderer-offline'});
+ await artwork.wait(job.id);const failed=artwork.get(job.id);assert.equal(failed.status,'failed');assert.equal(failed.error,'comfy_startup_failed');assert.ok(failed.failed_at);assert.equal(planned,0,'offline renderer consumes no planning tokens');assert.equal(submitted,0,'no ambiguous GPU retry');
+ fail=false;await ready();assert.equal(online,true,'failed readiness is retryable later');artwork.close();
+ console.log('art-readiness: configured-only local start, single-flight, online reuse, offline errors, no planning tokens/submission on failure and later recovery passed');
+}finally{fs.rmSync(root,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

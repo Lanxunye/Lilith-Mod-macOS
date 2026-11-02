@@ -7,7 +7,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-rpc-'));let client;
     provider:{api_key:'test-only-key'},model:'fixture',onEvent:(m,p)=>messages.push(p),
     spawnProcess:(exe,args,options)=>{assert.ok(!args.join(' ').includes('test-only-key'));assert.equal(options.env.DEEPSEEK_API_KEY,'test-only-key');
       return spawn(process.execPath,[path.join(__dirname,'fixtures/dsh-stdio.js')],options);}});
-  await client.run('fixture','run');assert.equal(messages[0].event.data.content[0].text,'中文结果');
+  assert.equal((await client.ready).initialize.maxTokens,4096);await client.run('fixture','run');assert.equal(messages[0].event.data.content[0].text,'中文结果');
   const resumed=[],rpc=client.rpc.bind(client);client.rpc=(method,...args)=>{if(method==='session/resume')resumed.push(args[0].sessionId);return rpc(method,...args);};
   await client.run('fixture','second turn',true);
   await client.run('other','other session');
@@ -21,9 +21,9 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-rpc-'));let client;
   await assert.rejects(client.rpc('never',{},20),/timeout/);assert.equal(client.pending.size,0);
   await client.close();assert.equal(client.exited,true);
   const patch=fs.readFileSync(path.join(root,'lilith.patch.yml'),'utf8');assert.ok(!patch.includes('test-only-key'));assert.match(patch,/session-telemetry-otel\n  disabled: true/);
-  client=new DshRuntime({executable:'fixture',home:root,workspace:root,policy:{workspace:root},provider:{api_key:'fake'},model:'fake',
+  client=new DshRuntime({executable:'fixture',home:root,workspace:root,policy:{workspace:root},provider:{api_key:'fake'},model:'fake',maxTokens:null,
     spawnProcess:(exe,args,options)=>spawn(process.execPath,[path.join(__dirname,'fixtures/dsh-stdio.js')],options)});
-  assert.equal(client.openedSessions.has('persisted'),false);
+  assert.equal(Object.hasOwn((await client.ready).initialize,'maxTokens'),false,'art initialization omits app-level output cap');assert.equal(client.openedSessions.has('persisted'),false);
   await client.run('persisted','restore after process restart',true);
   await client.run('persisted','follow-up after process restart',true);
   const running=client.run('hold-session','hold');const rejection=assert.rejects(running,/closed/);

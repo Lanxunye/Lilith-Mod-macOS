@@ -29,6 +29,8 @@ function preflight() {
     if (!fs.statSync(path.join(game, name)).isFile()) throw new Error('缺少安装文件：' + name);
   }
   if (fs.existsSync(path.join(data, 'config.json'))) JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8'));
+  if (!/^archpreference="x86_64"\r?$/m.test(fs.readFileSync(path.join(game,'run_bepinex.sh'),'utf8')))
+    throw new Error('加载器尚未配置 x86_64 架构，请退出游戏后重新运行“一键安装Mod.command”。');
   if (execFileSync('/usr/bin/arch', ['-x86_64', '/usr/bin/true']).length) throw new Error('Rosetta 检查失败。');
 }
 
