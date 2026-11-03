@@ -6,7 +6,7 @@ const {spawn}=require('node:child_process');
 (async()=>{
  if(!process.versions.node.startsWith('24.'))throw Error('需要 Node.js 24。');
  const tab=process.argv.find(a=>a.startsWith('--tab='))?.slice(6)||'chat';
- if(!['chat','settings','qq','art','bili'].includes(tab))throw Error('支持 --tab=chat|settings|qq|art|bili');
+ if(!['chat','settings','qq','art','bili','music','speech'].includes(tab))throw Error('支持 --tab=chat|settings|qq|art|bili|music|speech');
  const check=process.argv.includes('--check');
  if(!check)await require('./startup-services.cjs').ensureServices({support:__dirname,log:console.log});
  const root=process.env.LILITH_AI_DATA_DIR||path.join(os.homedir(),'Library/Application Support/LilithAI');

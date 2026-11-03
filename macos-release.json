@@ -1,11 +1,11 @@
 {
-  "version": "0.3.4-macos.dev17.1",
-  "date": "2026-11-02",
+  "version": "0.3.4-macos.dev17.2",
+  "date": "2026-11-03",
   "game_version": "1.1.0",
   "unity_version": "2021.3.45f2",
   "architecture": "x86_64; Apple Silicon uses Rosetta",
   "bepinex": "6.0.0-be.790+4e98359",
-  "node_tests": 95,
+  "node_tests": 96,
   "managed_tests": 9,
   "release_readiness": "online_game_setup_with_locally_patched_loader",
   "features": {
@@ -23,7 +23,8 @@
     "startup_windows_hidden": true,
     "private_art_trigger": "semantic_request",
     "art_renderer_on_demand": true,
-    "desktop_bubble_pagination": true
+    "desktop_bubble_pagination": true,
+    "media_console_panels": true
   },
   "artifacts": {
     "plugin": {

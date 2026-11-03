@@ -88,13 +88,13 @@ function createMacUi(host) {
   const integrations = createIntegrations(host.getConfig, host.integrationOptions);
   return {
     publicPage(req, res, url) {
-      if (req.method !== 'GET' || !['/ui/speech','/ui/speech-library.js','/ui/bili','/ui/bili.js','/ui/settings', '/ui/chat', '/ui/art', '/ui/qq', '/ui/app.js', '/ui/style.css'].includes(url.pathname)) return false;
-      const file = url.pathname==='/ui/speech-library.js'?'speech-library.js':url.pathname==='/ui/bili'?'bili.html':url.pathname==='/ui/bili.js'?'bili.js':url.pathname.endsWith('.js') ? 'app.js' : url.pathname.endsWith('.css') ? 'style.css' : 'index.html';
+      if (req.method !== 'GET' || !['/ui/music','/ui/media-panels.js','/ui/speech','/ui/speech-library.js','/ui/bili','/ui/bili.js','/ui/settings', '/ui/chat', '/ui/art', '/ui/qq', '/ui/app.js', '/ui/style.css'].includes(url.pathname)) return false;
+      const file = url.pathname==='/ui/speech-library.js'?'speech-library.js':url.pathname==='/ui/media-panels.js'?'media-panels.js':url.pathname==='/ui/bili.js'?'bili.js':url.pathname.endsWith('.js') ? 'app.js' : url.pathname.endsWith('.css') ? 'style.css' : 'index.html';
       const body = fs.readFileSync(path.join(__dirname, '../web', file));
       res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript; charset=utf-8'
         : file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8',
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-        'Content-Security-Policy': url.pathname.startsWith('/ui/bili')?"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'" });
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'" });
       res.end(body); return true;
     },
     async route(req, res, url) {

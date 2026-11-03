@@ -1,5 +1,5 @@
 'use strict';
-const token = new URLSearchParams(location.hash.slice(1)).get('token') || sessionStorage.getItem('lilith-local-token') || '';
+const token = new URLSearchParams(location.hash.slice(1)).get('token') || sessionStorage.getItem('lilith-local-token') || sessionStorage.getItem('lilith-bili-token') || '';
 if (token) { sessionStorage.setItem('lilith-local-token', token); history.replaceState(null, '', location.pathname); }
 const $ = id => document.getElementById(id);
 let voiceLibrary=null;
@@ -12,11 +12,14 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(value.error === 'unauthorized' ? '请从游戏的 Mod 设置入口重新打开此页面。' : value.error || '请求失败');
   return value;
 }
+const mediaPanels=new window.LilithMediaPanels({api,notice});
 function tab(name) {
+  if(['chat','settings','art','qq','speech','bili','music'].includes(name))history.replaceState(null,'','/ui/'+name);
+  void mediaPanels.visit(name).catch(e=>notice(e.message));
   if(name==='speech')void loadVoiceLibrary();
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== name;
   for (const button of document.querySelectorAll('nav button')) button.classList.toggle('active', button.dataset.tab === name);
-  document.title = name === 'chat' ? '莉莉丝 · 聊天' : '莉莉丝 · Mod 设置';
+  document.title = ({bili:'莉莉丝 · 刷 B 站',music:'莉莉丝 · 网易云听歌',chat:'莉莉丝 · 聊天'})[name]||'莉莉丝 · Mod 设置';
 }
 for (const button of document.querySelectorAll('nav button')) button.onclick = () => tab(button.dataset.tab);
 function loadVoiceLibrary(){
@@ -147,7 +150,7 @@ $('name-form').onsubmit=event=>{event.preventDefault();updateName('apply');};
   const state=await api('/v1/game-state');playerName=state.PlayerName||state.player_name||'你';
   $('player-name').value=playerName;
   const memory=await api('/v1/player-memory');facts=memory.facts||[];renderMemory();await historyLoad();
-  $('connection').textContent='DSH 原生对话';tab(location.pathname.endsWith('/speech')?'speech':location.pathname.endsWith('/qq')?'qq':location.pathname.endsWith('/art')?'art':location.pathname.endsWith('/chat')?'chat':'settings');
+  $('connection').textContent='DSH 原生对话';tab(location.pathname.endsWith('/bili')?'bili':location.pathname.endsWith('/music')?'music':location.pathname.endsWith('/speech')?'speech':location.pathname.endsWith('/qq')?'qq':location.pathname.endsWith('/art')?'art':location.pathname.endsWith('/chat')?'chat':'settings');
   if(location.pathname.endsWith('/art'))await artLoad(true);await taskLoad();
   await dshLoad();await speechLoad();
 }catch(error){$('connection').textContent='未连接';notice(error.message);tab('settings');}})();
