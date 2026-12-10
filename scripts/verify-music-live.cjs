@@ -1,0 +1,16 @@
+'use strict';
+// Real local music + native DSH, in an isolated journal. Never sends QQ messages.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const {ConversationStore}=require('../companion/src/conversation-store'),{MusicSource}=require('../companion/src/music-source'),{MusicLearning}=require('../companion/src/music-learning'),{BiliWorker}=require('../companion/src/bili-worker');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'lilith-music-native-')),store=new ConversationStore(root),source=new MusicSource();
+const worker=new BiliWorker({root:path.join(root,'reader'),getConfig:()=>({integrations:{dsh:{executable:'/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh'}}})});
+const music=new MusicLearning({home:path.join(root,'home'),store,source,worker,getPersona:()=>fs.readFileSync(path.resolve(__dirname,'../character/lilith.json'),'utf8'),getEnvironment:()=>({owner:'validation-owner',bot:'validation-bot',session:'desktop-pet',available:true,warm:false,busy:false,quiet:false}),autoTick:false});
+const proof={at:new Date().toISOString(),real_local_cache:true,isolated_journal:true,real_qq_messages:0,production_history_written:false};
+(async()=>{try{music.patch({enabled:true,automatic:false});const playlist=music.sync();assert.equal(playlist.name,'浔野的小歌单');assert.equal(playlist.complete,true);proof.playlist={id:playlist.id,total:playlist.total,metadata_count:playlist.metadata_count};
+ const current=await music.refresh();proof.current={available:current.available,playing:current.playing,id:current.id||null,source:current.source};
+ if(!current.available||!current.id)throw Error('current_song_needed_for_live_validation');
+ music.enqueue({kind:'current',channel:'desktop',request:'native-current-validation'});await music.tick();const job=music.records().jobs[0];assert.equal(job.state,'completed',job.error);assert.equal(job.body.song.id,current.id);
+ assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM messages').get().n,0);assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM facts').get().n,0);
+ const overlay=fs.readFileSync(path.join(root,'reader/home/lilith.patch.yml'),'utf8');assert.match(overlay,/tool-bash\n  disabled: true/);assert.match(overlay,/lilithBiliWorkerReady/);
+ proof.analysis={state:job.state,lyrics_state:job.body.lyrics.state,audio_state:job.body.audio.state,analyzed_seconds:job.body.audio.analyzed_seconds||0,stance:job.body.stance,thought:job.body.thought};music.enqueue({kind:'recommend',channel:'desktop',request:'native-recommend-validation'});await music.tick();const recommendation=music.records().jobs[0];assert.equal(recommendation.state,'completed',recommendation.error);assert.ok(recommendation.body.song.id);proof.recommendation={state:recommendation.state,source_id_verified:true,lyrics_state:recommendation.body.lyrics.state,audio_state:recommendation.body.audio.state,stance:recommendation.body.stance};proof.usage=music.usage();proof.passed=true;
+ }finally{await music.close();store.close();fs.writeFileSync(path.resolve(__dirname,'../evidence/music-live-validation.json'),JSON.stringify(proof,null,2));fs.rmSync(root,{recursive:true,force:true});}console.log(JSON.stringify(proof));})().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -43,6 +43,8 @@
 | 联网查询 | 按设置调用 DSH 官方搜索服务，并给出来源 |
 | [刷 B 站](docs/bili-learning.md) | 控制台扫码登录、自主选题或指定 BV 号，查看阅读见闻、兴趣与额度；仅主人 QQ 私聊分享 |
 | [网易云听歌](docs/music-learning.md) | 控制台查看当前歌曲、同步参考歌单、分析或推荐歌曲；用于桌面与主人私聊 |
+| [桌面自我感知](docs/desktop-experience.md) | 记录原生动作、主人互动和每日随机台词，在桌面与主人私聊中召回；控制台可按日期查看 |
+| [桌面观察](docs/desktop-observation.md) | macOS 14+ 可选功能。手动观察选定窗口，或每天在设定时段随机尝试观察已允许的前台窗口 |
 
 更多操作见 **[使用指南](docs/usage.md)**、[QQ 指令表](docs/qq-commands.md)、[绘图设置](COMFYUI.md) 和 [模型下载](docs/models.md)。不使用的功能可以保持关闭。
 

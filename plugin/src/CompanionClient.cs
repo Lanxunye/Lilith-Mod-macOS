@@ -51,6 +51,21 @@ internal sealed class CompanionClient
         return document.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
     }
 
+    internal async Task<bool> SendDesktopExperienceAsync(object packet, CancellationToken lifetime)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            RuntimeResponse response = await SendRuntimeRequestAsync(HttpMethod.Post, "/v1/pet/experience",
+                JsonSerializer.Serialize(packet), timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return false;
+            using var document = JsonDocument.Parse(response.Json);
+            return document.RootElement.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True;
+        }
+        catch { return false; }
+    }
+
     internal void InvalidateRuntime()
     {
         _runtime.Invalidate();

@@ -77,6 +77,7 @@ public sealed class LilithRuntimeBehaviour
     public void Update()
     {
         PetInteractionTelemetry.Tick(_client, _lifetime.Token);
+        DesktopExperienceTelemetry.Tick(_client, _lifetime.Token);
         MacMusicPlayerDefinitions.Tick();
         MacBuiltInMusicBridge.Tick();
         EnsureChatWindowInitialized();
@@ -204,6 +205,7 @@ public sealed class LilithRuntimeBehaviour
 
     public void OnDestroy()
     {
+        DesktopExperienceTelemetry.Stop(_client);
         _startupUpdateCheck.Cancel();
         _mediaPollCoordinator.Cancel();
         _lifetime.Cancel();
@@ -224,6 +226,7 @@ public sealed class LilithRuntimeBehaviour
 
     public void OnApplicationQuit()
     {
+        DesktopExperienceTelemetry.Stop(_client);
         _startupUpdateCheck.Cancel();
         _mediaPollCoordinator.Cancel();
         _lifetime.Cancel();

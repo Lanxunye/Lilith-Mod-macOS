@@ -37,6 +37,10 @@ internal static class UserInterfacePatches
     private static string _latestNoteLine = string.Empty;
     private static int _lastMenuFrame = -1;
     private static bool _pollingLogged;
+    private static long _desktopPlaySerial, _desktopEpisode;
+    private static long _desktopLastSerial;
+    private static string _desktopDialogueKey = "";
+    private static bool _desktopWasTyping, _desktopWasComplete;
 
     private const int VkLbutton = 0x01;
     private const int VkRbutton = 0x02;
@@ -243,6 +247,53 @@ internal static class UserInterfacePatches
             LilithModPlugin.PluginLog.LogWarning(
                 $"Dialogue bubble hit test failed: {error.GetType().Name}: {error.Message}");
         }
+    }
+
+    // Polling also works in the Mac compatibility mode where Harmony is disabled.
+    // Read the label's rendered range, not the queued DialogueNode full text.
+    internal static DesktopDialogueSample? ObserveDesktopDialogue()
+    {
+        try
+        {
+            DialogueBubbleUI? bubble = GetCachedDialogueBubble();
+            TMP_Text? label = bubble?._dialogueText;
+            if (bubble == null || label == null || bubble._rootRect == null
+                || !bubble._rootRect.gameObject.activeInHierarchy || !label.gameObject.activeInHierarchy
+                || bubble._canvasGroup != null && bubble._canvasGroup.alpha <= .01f)
+            { _desktopDialogueKey = ""; return null; }
+            string parsed = label.GetParsedText();
+            int count = label.textInfo?.characterCount ?? 0;
+            if (count <= 0 || parsed.Length == 0) return null;
+            TypewriterEffect? writer = bubble._typewriter;
+            bool typing = writer != null && writer.IsTyping;
+            string expected = CleanDialogueText(writer?._fullText ?? label.text ?? "");
+            string cleaned = CleanDialogueText(parsed);
+            // A new typewriter can precede the next mesh update by one frame.
+            if (expected.Length > 0 && !expected.StartsWith(cleaned, StringComparison.Ordinal)
+                && !cleaned.StartsWith(expected, StringComparison.Ordinal)) return null;
+            bool allVisible = label.maxVisibleCharacters >= count;
+            int end = allVisible ? parsed.Length : Math.Clamp(label.maxVisibleCharacters, 0, parsed.Length);
+            if (end > 0 && char.IsHighSurrogate(parsed[end - 1])) end--;
+            string visible = CleanDialogueText(parsed.Substring(0, end));
+            bool complete = !typing && allVisible && expected.Length > 0
+                && string.Equals(cleaned, expected, StringComparison.Ordinal) && visible.Length <= 2000;
+            bool companion = Time.unscaledTime <= _companionDialogueUntil
+                && string.Equals(expected, _companionDialogueText, StringComparison.Ordinal);
+            DialogueNode? node = companion ? null : DialogueManager.instance?.CurrentNode;
+            if (node != null && (node.HasOptions || node.HasPlayerLineOptions))
+            { _desktopDialogueKey = ""; return null; }
+            string nodeId = node == null ? "" : Convert.ToString(node.id) ?? "";
+            string key = bubble.GetInstanceID() + ":" + (companion ? "companion" : "native") + ":" + nodeId + ":" + expected;
+            if (key != _desktopDialogueKey || typing && !_desktopWasTyping && _desktopWasComplete
+                || _desktopPlaySerial != _desktopLastSerial)
+                _desktopEpisode++;
+            _desktopDialogueKey = key; _desktopLastSerial = _desktopPlaySerial;
+            _desktopWasTyping = typing; _desktopWasComplete = complete;
+            return new DesktopDialogueSample { Key = _desktopEpisode.ToString(), Text = visible,
+                NodeId = nodeId.Length <= 120 ? nodeId : nodeId.Substring(0, 120),
+                Language = ModLocalization.CurrentLocale, Source = companion ? "companion_reply" : "native_random", Complete = complete };
+        }
+        catch { _desktopDialogueKey = ""; return null; }
     }
 
     private static void CacheVisibleBubble(DialogueBubbleUI bubble, string line)
@@ -503,6 +554,7 @@ internal static class UserInterfacePatches
     {
         private static void Postfix(TypewriterEffect __instance, string text)
         {
+            _desktopPlaySerial++;
             if (_companionDialogueScope || string.IsNullOrWhiteSpace(text))
             {
                 return;

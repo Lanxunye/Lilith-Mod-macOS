@@ -1,0 +1,274 @@
+[
+  {
+    "path": "INTEGRATIONS.md",
+    "change": "added"
+  },
+  {
+    "path": "MACOS.md",
+    "change": "added"
+  },
+  {
+    "path": "README.md",
+    "change": "modified"
+  },
+  {
+    "path": "companion/package.json",
+    "change": "modified"
+  },
+  {
+    "path": "companion/src/integrations.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/mac-ui.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/media-macos.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/player-name.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/server.js",
+    "change": "modified"
+  },
+  {
+    "path": "companion/test/mac-api.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/web/app.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/web/index.html",
+    "change": "added"
+  },
+  {
+    "path": "companion/web/style.css",
+    "change": "added"
+  },
+  {
+    "path": "macos-release.json",
+    "change": "added"
+  },
+  {
+    "path": "native/bridge.m",
+    "change": "added"
+  },
+  {
+    "path": "plugin/LilithMod.csproj",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/CharacterScreenLocator.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/ChatFocusController.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/CompanionClient.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/CompanionProcess.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/CrossScreenDragFeature.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/LilithModPlugin.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/LilithRuntimeBehaviour.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/MacPlatform.cs",
+    "change": "added"
+  },
+  {
+    "path": "plugin/src/ModLocalization.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/ModPaths.cs",
+    "change": "added"
+  },
+  {
+    "path": "plugin/src/MusicAppLauncher.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/MusicPlayerLocator.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/NativeChatWindow.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/PlayerNameBridge.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/SettingsLauncher.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/TrayIntegration.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/UnityChatView.cs",
+    "change": "modified"
+  },
+  {
+    "path": "plugin/src/UserInterfacePatches.cs",
+    "change": "modified"
+  },
+  {
+    "path": "scripts/build-macos.sh",
+    "change": "added"
+  },
+  {
+    "path": "scripts/launch-macos.py",
+    "change": "added"
+  },
+  {
+    "path": "scripts/test-macos.sh",
+    "change": "added"
+  },
+  {
+    "path": "tests/music-player-locator/MusicPlayerLocatorTests.csproj",
+    "change": "modified"
+  },
+  {
+    "path": "启动开发版.command",
+    "change": "added"
+  },
+  {
+    "path": "打开设置.command",
+    "change": "added"
+  },
+  {
+    "path": "移植验证记录-20261021.md",
+    "change": "added"
+  },
+  {
+    "path": "桌宠窗口排查-20261021.md",
+    "change": "added"
+  },
+  {
+    "path": "COMFYUI.md",
+    "change": "added"
+  },
+  {
+    "path": "character/art-reference.md",
+    "change": "added"
+  },
+  {
+    "path": "character/art-direction.json",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/artwork.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/test/artwork.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/workflows/lilith-zimage-local.json",
+    "change": "added"
+  },
+  {
+    "path": "plugin/src/MacArtworkBridge.cs",
+    "change": "added"
+  },
+  {
+    "path": "scripts/import-comfy-workflow.py",
+    "change": "added"
+  },
+  {
+    "path": "scripts/start-comfy-local.py",
+    "change": "added"
+  },
+  {
+    "path": "scripts/sync-companion.py",
+    "change": "added"
+  },
+  {
+    "path": "启动本地绘图.command",
+    "change": "added"
+  },
+  {
+    "path": "plugin/src/ChatModels.cs",
+    "change": "modified"
+  },
+  {
+    "path": "tests/chat-view-model/Program.cs",
+    "change": "modified"
+  },
+  {
+    "path": "native/editor.m",
+    "change": "added"
+  },
+  {
+    "path": "输入与画室修复-20261022.md",
+    "change": "added"
+  },
+  {
+    "path": "DSH.md",
+    "change": "added"
+  },
+  {
+    "path": "DSH接入设计-20261022.md",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/dsh-files.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/dsh-tools.mjs",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/dsh-runtime.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/src/dsh-tasks.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/test/dsh-tasks.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/test/dsh-routing.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/test/dsh-runtime.js",
+    "change": "added"
+  },
+  {
+    "path": "companion/test/fixtures/dsh-stdio.js",
+    "change": "added"
+  },
+  {
+    "path": "plugin/src/MacTaskBridge.cs",
+    "change": "added"
+  }
+]

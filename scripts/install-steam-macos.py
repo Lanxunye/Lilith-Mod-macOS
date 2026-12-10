@@ -116,9 +116,10 @@ def main():
         shutil.copy2(nodesource / 'LICENSE', support / 'runtime/node/LICENSE')
         for name in ['launch-installed-macos.cjs', 'uninstall-installed-macos.cjs', 'companion-service.cjs', 'startup-services.cjs']:
             shutil.copy2(ROOT / 'scripts' / name, support / name)
-        helper = ROOT / '.local-state/LilithLocation.app'
-        if helper.is_dir():
-            shutil.copytree(helper, support / 'helpers/LilithLocation.app')
+        for helper_name in ['LilithLocation.app', 'LilithWindowObserver.app']:
+            helper = ROOT / '.local-state' / helper_name
+            if helper.is_dir():
+                shutil.copytree(helper, support / 'helpers' / helper_name)
         for name in ['LICENSE', 'ASSET-NOTICE.md', 'THIRD-PARTY-NOTICES.md', 'dependencies-macos.json']:
             shutil.copy2(payload / name, support / name)
         shutil.copy2(ROOT / 'loader/LICENSE.upstream-LGPL-2.1.txt', support / 'LICENSE.BepInEx-LGPL-2.1.txt')

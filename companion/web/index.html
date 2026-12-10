@@ -68,4 +68,28 @@
 <button type="submit">保存搭话设置</button><button id="speak-up-preview" type="button">只读演练（不会发送）</button></form>
 <pre id="speak-up-preview-result"></pre><details><summary>最近触发与交付记录</summary><pre id="speak-up-log"></pre></details>
 </details>
+<details id="desktop-experience-panel"><summary>桌面形象与每日台词</summary>
+<p class="hint">记录实际游戏动作、互动和已显示的原生台词，仅供桌面与主人私聊回顾。在线不等于窗口一定可见；未显示完的台词会保留部分显示状态。这里的记录不额外触发模型、加分或 QQ 消息。本机保留30天，最多20,000条。</p>
+<p id="desktop-experience-state" role="status">展开后读取桌面状态</p>
+<div class="actions"><label>记录日期 <input id="desktop-experience-day" type="date"></label><label>内容 <select id="desktop-experience-type"><option value="">全部</option><option value="dialogue">台词</option><option value="interaction">互动</option><option value="action">动作</option></select></label><button id="desktop-experience-refresh" type="button">查看记录</button><button id="desktop-experience-more" type="button">下一页</button></div>
+<p id="desktop-experience-count"></p><div id="desktop-experience-records"></div></details>
+<details id="window-observation"><summary>莉莉丝的桌面观察</summary>
+<p class="hint">每天最多两个随机机会，只看你允许的前台窗口。锁屏、刚切换窗口或错过时间会跳过。窗口关闭或标题变化后，需要重新选择。</p>
+<p id="window-observation-state" role="status"></p>
+<form id="window-observation-settings">
+<label class="field"><span>允许随机观察</span><input id="window-observation-enabled" type="checkbox"></label>
+<label class="field"><span>观察时段开始</span><input id="window-observation-start" type="time" required></label>
+<label class="field"><span>观察时段结束</span><input id="window-observation-end" type="time" required></label>
+<label class="field"><span id="window-observation-vision-label">文字不足时允许把这一帧交给视觉服务</span><input id="window-observation-vision" type="checkbox"></label>
+<label class="field"><span>问莉莉丝时允许把识别片段与桌宠经历发给 DSH 当前模型</span><input id="window-observation-chat" type="checkbox"></label>
+<button type="submit">保存观察设置</button>
+</form>
+<div class="actions"><button id="window-observation-permission" type="button">申请 macOS 屏幕捕获权限</button><button id="window-observation-refresh" type="button">列出当前窗口</button></div>
+<div class="actions"><label>窗口 <select id="window-observation-picker" aria-label="选取当前窗口"></select></label><button id="window-observation-grant" type="button">允许随机观察此窗口</button><button id="window-observation-capture" type="button">现在看一次</button></div>
+<p id="window-observation-action" role="status"></p>
+<div id="window-observation-grants"></div>
+<form id="window-observation-ask"><label>回顾日常 <input id="window-observation-question" type="text" maxlength="500" required placeholder="例如：你昨天看到过什么？"></label><button type="submit">问莉莉丝</button></form>
+<p id="window-observation-answer" role="status"></p>
+<details><summary>最近观察</summary><div id="window-observation-records"></div></details>
+</details>
 <footer>macOS 开发版 · 配置与记忆保存在本机</footer></main></body></html>

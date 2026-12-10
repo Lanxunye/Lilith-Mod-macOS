@@ -356,3 +356,128 @@ if($('weather-form')){
  for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{if(b.dataset.tab==='extensions')weatherLoad().catch(e=>notice(e.message));});
  setInterval(()=>{if(!$('extensions').hidden)weatherLoad().catch(()=>{});},15000);
 }
+
+let desktopExperienceOffset=0;
+async function desktopExperienceLoad(reset=false){
+ if(reset)desktopExperienceOffset=0;
+ const s=await api('/v1/pet/experience');
+ const p=s.presence||{};if(!$('desktop-experience-day').value)$('desktop-experience-day').value=s.today?.day||new Date().toLocaleDateString('en-CA');
+ $('desktop-experience-state').textContent=p.connected?`桌面形象在线 · ${p.current?.action_label||'动作尚未确认'} · ${p.visible===true?'窗口可见':p.visible===false?'形象隐藏':'窗口可见性未知'}（不代表主人正在看）`:`桌面形象${p.status==='stale'?'状态已过期':p.status==='offline'?'已离线':'尚未连接'}；历史经历仍可查看。`;
+ const query=new URLSearchParams({day:$('desktop-experience-day').value,limit:'30',offset:String(desktopExperienceOffset)});
+ if($('desktop-experience-type').value)query.set('type',$('desktop-experience-type').value);
+ const r=await api('/v1/pet/experience/records?'+query),d=r.daily;
+ $('desktop-experience-count').textContent=`${d.day} · 互动记录 ${d.interactions} · 原生台词 ${d.random_lines} 次（完整显示 ${d.completed_random_lines} 次） · 第 ${Math.floor(desktopExperienceOffset/30)+1} 页 · ${r.timezone}`;
+ $('desktop-experience-more').disabled=r.records.length<30;
+ $('desktop-experience-records').replaceChildren();
+ const labels={started:'开始／显示中',displayed:'完整显示',interrupted:'被打断',unknown:'完成情况未知',observed:'观察到',ended:'结束'};
+ for(const item of r.records){
+  const row=document.createElement('p'),origin=item.source==='native_random'?'原生台词':item.source==='companion_reply'?'回复显示回执':item.type==='interaction'?'桌面互动':'桌面动作';
+  const detail=item.type==='dialogue'?item.text||'尚未读到可见文字':item.action_label||item.label||item.kind||item.action_name||'动作尚未确认';
+  row.textContent=`${new Date(item.at).toLocaleString('zh-CN',{timeZone:r.timezone})} · ${origin} · ${labels[item.state]||'已记录'}：${detail}${item.reward&&!item.reward.credited?'（未重复加分）':''}`;$('desktop-experience-records').append(row);
+ }
+ if(!r.records.length)$('desktop-experience-records').textContent='这一天尚无符合条件的采集记录。';
+}
+if($('desktop-experience-panel')){
+ $('desktop-experience-panel').ontoggle=()=>{if($('desktop-experience-panel').open)desktopExperienceLoad(true).catch(e=>notice(e.message));};
+ $('desktop-experience-refresh').onclick=()=>desktopExperienceLoad(true).catch(e=>notice(e.message));
+ $('desktop-experience-more').onclick=()=>{desktopExperienceOffset+=30;desktopExperienceLoad().catch(e=>notice(e.message));};
+ $('desktop-experience-day').onchange=$('desktop-experience-type').onchange=()=>desktopExperienceLoad(true).catch(e=>notice(e.message));
+ setInterval(()=>{if($('desktop-experience-panel').open)desktopExperienceLoad().catch(()=>{});},10000);
+}
+
+if ($('window-observation')) {
+ const prefix = '/v1/desktop-observation';
+ const states = { available:'取景器已安装', ready:'可以选取窗口', helper_missing:'取景器未安装', unsupported:'需要 macOS 14 或更新版本',
+  permission_required:'请在系统设置中允许屏幕捕获，再重新列出窗口', locked_or_inactive:'系统已锁屏或当前用户不在前台',
+  window_changed:'窗口已经改变或离开前台', window_unstable:'前台窗口停留时间不足', no_allowed_foreground:'前台没有已允许的窗口',
+  no_grants:'还没选择允许观察的窗口', outside_hours:'超出观察时段', capture_unavailable:'macOS 未能捕获此窗口',
+  observed:'已记录这次观察', pending:'等待随机机会', claimed:'正在尝试', missed:'错过这次机会', no_readable_content:'没有识别到可记录的内容',
+  sensitive_text:'识别到疑似凭据，已略过', busy:'观察正在处理', cancelled:'设置或授权已改变，已取消', helper_failed:'取景器无法运行',
+  desktop_observation_window_gone:'窗口已经改变，请重新列出窗口', desktop_observation_vision_unavailable:'请先在 QQ 桥接中配置视觉服务',
+  desktop_observation_grant_limit:'已允许 30 个窗口，请先撤销不用的窗口',
+  desktop_observation_invalid_settings:'请选择同一天内的有效开始和结束时间', desktop_observation_chat_unavailable:'请先开启 DSH 回顾并确认模型可用' };
+ const label = key => states[key] || key;
+ const post = (route, data = {}) => api(prefix + route, { method:'POST', body:JSON.stringify(data) });
+ const action = fn => async event => {
+  event?.preventDefault();
+  const control = event?.submitter || event?.currentTarget;
+  if (control) control.disabled = true;
+  try { await fn(); } catch (error) { $('window-observation-action').textContent = label(error.message); }
+  finally { if (control) control.disabled = false; }
+ };
+ function renderRows(id, items, describe, button, run, empty) {
+  const target = $(id);
+  target.replaceChildren();
+  for (const item of items) {
+   const row = document.createElement('p');
+   const remove = document.createElement('button');
+   remove.type = 'button';
+   remove.textContent = button;
+   remove.onclick = action(() => run(item.id));
+   row.append(describe(item) + ' ', remove);
+   target.append(row);
+  }
+  if (!items.length) target.textContent = empty;
+ }
+ function renderObservation(status, settings = false) {
+  const { config, availability, last_status, timezone, slots, grants, records, vision_destination, chat_available } = status;
+  $('window-observation-state').textContent = [label(availability), last_status ? label(last_status) : '', timezone, slots.length ? `今日机会：${slots.map(label).join('、')}` : '今天尚未抽取'].filter(Boolean).join(' · ');
+  $('window-observation-vision-label').textContent = vision_destination ? `文字不足时把单帧发往 ${vision_destination}` : '文字不足时使用视觉服务（尚未配置）';
+  if (settings) {
+   $('window-observation-enabled').checked = config.enabled;
+   $('window-observation-start').value = config.start;
+   $('window-observation-end').value = config.end;
+   $('window-observation-vision').checked = config.allow_vision && config.vision_approved === vision_destination;
+   $('window-observation-chat').checked = config.allow_chat;
+  }
+  $('window-observation-vision').disabled = !vision_destination;
+  $('window-observation-ask').hidden = !config.allow_chat || !chat_available;
+  if (!config.allow_chat) $('window-observation-answer').textContent = '';
+  renderRows('window-observation-grants', grants, item => `${item.app} · 窗口 ${item.id.slice(0, 8)}`, '撤销此窗口', async id => renderObservation(await post('/revoke', {id})), '尚未允许随机观察任何窗口。');
+  renderRows('window-observation-records', records,
+   item => `${new Date(item.at).toLocaleString()} · ${item.mode === 'random' ? '随机' : '手动'} · ${item.app} · ${item.source === 'vision' ? '视觉' : '本机文字'}${item.destination ? ` · 视觉服务 ${item.destination}` : ''}：${item.summary}`,
+   '移除这条记录', async id => renderObservation(await post('/forget', {id})), '还没有可回顾的观察。');
+ }
+ const refreshStatus = async (settings = false) => renderObservation(await api(prefix), settings);
+ async function listWindows() {
+  const result = await api(prefix + '/windows'), picker = $('window-observation-picker');
+  picker.replaceChildren(new Option('请选择一个窗口', ''));
+  for (const w of result.windows) picker.add(new Option(`${w.app} · ${w.title} · ${w.id.slice(0, 8)}${w.foreground ? '（前台）' : ''}`, w.id));
+  $('window-observation-action').textContent = result.windows.length ? `找到 ${result.windows.length} 个可选择的窗口` : `${label(result.status)} · 当前没有可选窗口`;
+ }
+ const selected = () => {
+  const id = $('window-observation-picker').value;
+  if (!id) throw new Error('请先列出并选择一个窗口。');
+  return id;
+ };
+ $('window-observation').ontoggle = action(async () => { if ($('window-observation').open) await refreshStatus(true); });
+ $('window-observation-settings').onsubmit = action(async () => {
+  const value = { enabled:$('window-observation-enabled').checked, start:$('window-observation-start').value, end:$('window-observation-end').value,
+   allow_vision:$('window-observation-vision').checked && !$('window-observation-vision').disabled, allow_chat:$('window-observation-chat').checked };
+  renderObservation(await api(prefix, { method:'PATCH', body:JSON.stringify(value) }), true);
+  $('window-observation-action').textContent = '已保存观察设置';
+ });
+ $('window-observation-permission').onclick = action(async () => {
+  const result = await post('/permission');
+  if (result.status === 'ready') await listWindows();
+  else $('window-observation-action').textContent = label(result.status);
+ });
+ $('window-observation-refresh').onclick = action(listWindows);
+ $('window-observation-grant').onclick = action(async () => {
+  renderObservation(await post('/grant', {id:selected()}));
+  $('window-observation-action').textContent = '已允许随机观察此窗口';
+ });
+ $('window-observation-capture').onclick = action(async () => {
+  const result = await post('/capture', {id:selected()});
+  $('window-observation-action').textContent = label(result.status) + (result.record ? ' · ' + result.record.summary : '');
+  await refreshStatus();
+ });
+ $('window-observation-ask').onsubmit = action(async () => {
+  $('window-observation-answer').textContent = '莉莉丝正在回想…';
+  try {
+   const result = await post('/ask', {question:$('window-observation-question').value});
+   $('window-observation-answer').textContent = result.text || (result.status === 'no_observations' ? '这段时间还没有可回顾的窗口观察。' : label(result.status));
+  } catch (error) { $('window-observation-answer').textContent = label(error.message); }
+ });
+ setInterval(() => { if ($('window-observation').open) void refreshStatus().catch(() => {}); }, 15000);
+}

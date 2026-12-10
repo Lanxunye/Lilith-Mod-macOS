@@ -18,7 +18,7 @@ export PATH="$(dirname "$NODE"):$PATH"
 "$NODE" "$ROOT/tests/loader-installer.cjs"
 "$NODE" "$ROOT/tests/restart-services.cjs"
 (cd "$ROOT/companion" && "$NODE" --run test)
-for suite in chat-view-model cross-screen-ground dialogue-formatter player-line-options runtime-resources mac-music-player shared-chat-bridge artwork-bridge bubble-reply; do
+for suite in desktop-observation chat-view-model cross-screen-ground dialogue-formatter player-line-options runtime-resources mac-music-player shared-chat-bridge artwork-bridge bubble-reply; do
     for project in "$ROOT/tests/$suite/"*.csproj; do
         "$DOTNET" run --project "$project" -c Release --nologo
     done

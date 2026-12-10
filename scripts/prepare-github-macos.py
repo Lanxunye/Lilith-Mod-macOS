@@ -21,7 +21,7 @@ FILES = ['LICENSE','ASSET-NOTICE.md','THIRD-PARTY-NOTICES.md','README.md','READM
 SCRIPTS = ['build-macos.sh','test-macos.sh','build-loader-macos.sh','prepare-github-macos.py',
            'import-meme-library.cjs','build-lore-candidates.js','build-lilith-style.cjs','build-dsh-memory.cjs','extract-lilith-novel.py','launch-macos.py','import-comfy-workflow.py',
            'test-native-macos.sh','install-steam-macos.py','launch-installed-macos.cjs',
-           'uninstall-installed-macos.cjs','companion-service.cjs','open-console.cjs','startup-services.cjs','build-location-helper.sh']
+           'uninstall-installed-macos.cjs','companion-service.cjs','open-console.cjs','startup-services.cjs','build-location-helper.sh','build-window-observer.sh']
 VERSION = json.loads((ROOT/'macos-release.json').read_text())['version']
 if not re.fullmatch(r'\d+\.\d+\.\d+-macos\.dev\d+(?:\.\d+)?', VERSION):
     raise ValueError('Unexpected macOS preview version')

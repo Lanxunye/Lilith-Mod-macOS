@@ -46,3 +46,11 @@ config.json
 *.db-*
 qq-dev/
 correspondence/
+
+# Python 字节码
+__pycache__/
+
+# 顶层私人素材与原生构建产物
+private-source/
+loader/**/obj/
+loader/**/bin/

@@ -30,6 +30,7 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
     CREATE TABLE IF NOT EXISTS qq_delivery_meta (id TEXT PRIMARY KEY,body TEXT);
     CREATE TABLE IF NOT EXISTS qq_group_budget (bot TEXT,day TEXT,used INTEGER NOT NULL,PRIMARY KEY(bot,day));
     CREATE TABLE IF NOT EXISTS qq_private_deliveries (seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE,bot TEXT,owner TEXT,created_ms INTEGER,sticker INTEGER,state TEXT);`);
+  store.db.prepare("UPDATE qq_delivery_meta SET body=json_remove(body,'$.finger_snap_watermark') WHERE id IN (SELECT id FROM outbox WHERE state='pending') AND json_type(body,'$.finger_snap_watermark') IS NOT NULL").run();
   const capabilities=createQQCapabilities({root,store,getConfig:()=>cfg,getProvider,getCanon,now:()=>now().getTime(),...capabilitiesOptions});
   const mind=createQQMind({store,getConfig:()=>cfg,now});
   const day=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(now());
@@ -122,7 +123,9 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
     if(next.enabled&&(!QQ_ID.test(next.owner_qq)||!QQ_ID.test(next.bot_qq)||next.owner_qq===next.bot_qq||!next.api_token||!next.event_secret))throw fault('qq_binding_incomplete');
     if((next.owner_qq!==cfg.owner_qq||next.bot_qq!==cfg.bot_qq)&&(store.db.prepare("SELECT 1 FROM outbox WHERE state IN ('pending','sending') LIMIT 1").get()||store.db.prepare("SELECT 1 FROM inbox WHERE state IN ('pending','processing') LIMIT 1").get()))throw fault('qq_pending_delivery');
     if(next.collection_only){next.paused=true;store.db.prepare("UPDATE outbox SET state='cancelled',error='qq_collection_only' WHERE state='pending'").run();}
+    const privateDeliveryChanged=['enabled','paused','owner_qq','bot_qq','api_url','collection_only'].some(key=>next[key]!==cfg[key]);
     atomicJson(file,next);cfg=next;if('voice_mode'in body)qqSpeech.cancelPending();else{if('voice_enabled'in body)qqSpeech.cancelPending('private');if('group_voice_enabled'in body||'group_enabled'in body||'group_ids'in body)qqSpeech.cancelPending('group');}
+    if(privateDeliveryChanged)qqSpeech.cancelPendingSnap();
     if(!cfg.group_enabled){
       store.db.prepare("UPDATE inbox SET state='cancelled' WHERE state='pending' AND json_extract(body,'$.group') IS NOT NULL").run();
       store.db.prepare("UPDATE outbox SET state='cancelled',error='group_disabled' WHERE state='pending' AND target LIKE 'group:%'").run();
@@ -243,7 +246,7 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
       if(cfg.paused&&!cfg.collection_only)return;
       if(!cfg.collection_only){expireTopics();maybeWake();privateArt.tick();groupArt.tick();}
       // Private messages and explicit @ have priority over background opportunities.
-      const incoming=store.db.prepare("SELECT * FROM inbox WHERE state='pending' AND COALESCE(json_extract(body,'$.not_before'),0)<=? ORDER BY CASE WHEN json_extract(body,'$.group') IS NULL THEN 0 WHEN json_extract(body,'$.force')=1 THEN 1 ELSE 2 END,rowid LIMIT 1").get(now().getTime());
+      const incoming=store.db.prepare("SELECT *,rowid AS inbound_sequence FROM inbox WHERE state='pending' AND COALESCE(json_extract(body,'$.not_before'),0)<=? ORDER BY CASE WHEN json_extract(body,'$.group') IS NULL THEN 0 WHEN json_extract(body,'$.force')=1 THEN 1 ELSE 2 END,rowid LIMIT 1").get(now().getTime());
       if(incoming){
         let b=JSON.parse(incoming.body),related=[];
         if(cfg.collection_only){
@@ -321,12 +324,15 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
               const replyResult=await chat(b.session,{request_id:b.request_id,message:b.group?message:b.message,player:{name:b.group?(b.speaker?.name||'群友'):getPlayerName()},
                 _qq_member_ids:b.member_ids||[],_qq_speaker:b.group?b.speaker?.qq:null,_qq_text:b.group?(b.text??''):null,_qq_sources:sources,_qq_search_query:action.search_query||'',_qq_search_attempted:Boolean(action.search_query),_qq_recent:b.group?context(b.group):[],_qq_opportunity:b.opportunity||null,_qq_topic:action.topic||st?.topic||'',_qq_self_recent:b.group?store.db.prepare('SELECT text,state FROM outbox WHERE target=? ORDER BY rowid DESC LIMIT 4').all('group:'+b.group):[],
                 _qq_memory_text:b.group?null:(b.text||''),_qq_quote:b.group?null:b.quote||null,
+                _qq_snap_candidate:!b.group&&privateSelectionMark===incoming.inbound_sequence,
                 _qq_input_ids:[incoming.id,...related.map(r=>r.id)],
                 _qq_mind:cfg.mind_mode==='active'?{style:mindResult.recommended.style,state:mindResult.snapshot}:null,
                 _qq_media:b.group?null:privateMediaContext(b.session,sticker?meta.sticker_description:null),
                 task_mode:'chat',mode:'in_character',locale:'zh-CN'},b.group?'qq_group':'qq');
               const rootMeta=store.db.prepare('SELECT body FROM qq_delivery_meta WHERE id=?').get('qq:'+b.request_id);
-              if(rootMeta){const current=JSON.parse(rootMeta.body);current.bili_links_requested=!b.group&&wantsVideoLink(b.text??b.message);if(replyResult?.web_search)current.sources=(replyResult.citations||[]).map(({title,url})=>({title,url}));store.db.prepare('INSERT OR REPLACE INTO qq_delivery_meta VALUES (?,?)').run('qq:'+b.request_id,JSON.stringify(current));
+              if(rootMeta){const current=JSON.parse(rootMeta.body);current.bili_links_requested=!b.group&&wantsVideoLink(b.text??b.message);if(replyResult?.web_search)current.sources=(replyResult.citations||[]).map(({title,url})=>({title,url}));
+                if(!b.group&&privateSelectionMark===incoming.inbound_sequence&&replyResult?.finger_snap===true&&privateWatermark()===privateSelectionMark)current.finger_snap_watermark=privateSelectionMark;
+                store.db.prepare('INSERT OR REPLACE INTO qq_delivery_meta VALUES (?,?)').run('qq:'+b.request_id,JSON.stringify(current));
                 if(current.burst_id)for(const tail of store.db.prepare("SELECT id,body FROM qq_delivery_meta WHERE json_extract(body,'$.burst_root')=? AND id<>?").all('qq:'+b.request_id,'qq:'+b.request_id)){const m=JSON.parse(tail.body);m.bili_links_requested=current.bili_links_requested;store.db.prepare('UPDATE qq_delivery_meta SET body=? WHERE id=?').run(JSON.stringify(m),tail.id);}
               }
               if(!b.group)await selectAfterPrivateReply(b,mindInput,replyResult,privateSelectionMark);
@@ -410,11 +416,12 @@ function createQQBridge({root,store,chat,getPlayerName,request=fetch,autoTick=tr
         if(group)store.db.prepare('UPDATE qq_social_state SET last_sent=?,sticker_streak=CASE WHEN ? THEN sticker_streak+1 ELSE 0 END WHERE bot=? AND group_id=?').run(now().getTime(),image&&!meta.group_art_request?1:0,cfg.bot_qq,group);
         if(!meta.sticker_only&&!meta.burst_index)mind.delivered({scope:outgoingMind.scope,member:outgoingMind.member,event_id:out.id,topic:meta.topic});
       }catch(e){if(meta.private_art_request)privateArt.unknown(out);if(meta.group_art_request)groupArt.unknown(out);if(voice)qqSpeech.voiceUnknown(voice.id,e.code||'onebot_send_unknown');if(privateReply)store.db.prepare("UPDATE qq_private_deliveries SET state='unknown' WHERE id=?").run(deliveryId);store.db.prepare("UPDATE outbox SET state='unknown',error=? WHERE id=?").run(e.code||'onebot_send_unknown',out.id);throw e;}
+      if(privateReply&&!meta.sticker_only&&!meta.burst_index&&Number.isInteger(meta.finger_snap_watermark))qqSpeech.queueFingerSnap(out,meta);
     }catch(e){lastError=e.code||'qq_processing_failed';cfg={...cfg,paused:true};atomicJson(file,cfg);}
     finally{busy=false;}
   }
   const timer=autoTick?setInterval(()=>void tick(),500):null;timer?.unref();
-  return {status,configure,accept,probe,tick,capabilities,mind,groupArt,privateArt,mindPreview:body=>mind.preview(body,{daily_used:used()}),
+  return {status,configure,accept,probe,tick,capabilities,mind,groupArt,privateArt,fingerSnapAvailable:qqSpeech.fingerSnapAvailable,mindPreview:body=>mind.preview(body,{daily_used:used()}),
     mirror(channel,message,result,session){if(channel==='qq_group'){const group=String(session).split(':')[2];return cfg.enabled&&!cfg.paused&&groupAllowed(group)?{target:'group:'+group,text:result.text}:null;}if(!cfg.enabled||cfg.paused)return null;if(channel==='qq')return {target:cfg.owner_qq,text:result.text};
       return !cfg.paused&&cfg.mirror_desktop?{target:cfg.owner_qq,text:`【电脑端对话同步】\n你：${message}\n莉莉丝：${result.text}`,continuation_prefix:'【电脑端对话同步】\n莉莉丝：'}:null;},
     async close(){closed=true;qqSpeech.close();groupArt.close();privateArt.close();clearInterval(timer);while(busy)await new Promise(r=>setTimeout(r,20));},get sessionId(){return cfg.session_id;},get bound(){return cfg.enabled;}};
